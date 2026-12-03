@@ -48,7 +48,10 @@ import ketch.app.shared.generated.resources.settings_integration_quick_add
 import ketch.app.shared.generated.resources.settings_integration_torrent
 import ketch.app.shared.generated.resources.settings_logs_open
 import ketch.app.shared.generated.resources.settings_logs_share
+import ketch.app.shared.generated.resources.settings_network_http_engine
+import ketch.app.shared.generated.resources.settings_network_http_engine_label
 import ketch.app.shared.generated.resources.settings_network_networks
+import ketch.app.shared.generated.resources.settings_search_http_engine_keywords
 import ketch.app.shared.generated.resources.settings_network_spread
 import ketch.app.shared.generated.resources.settings_proxy
 import ketch.app.shared.generated.resources.settings_notifications_all_finished
@@ -544,6 +547,12 @@ internal val SettingsIndex: List<SettingsIndexEntry> = listOf(
     description = Res.string.settings_search_networks.text(),
     keywords = Res.string.settings_search_networks_keywords,
     anchors = listOf(Res.string.settings_network_networks, Res.string.settings_network_spread),
+  ),
+  SettingsIndexEntry(
+    category = SettingsCategory.Network,
+    title = Res.string.settings_network_http_engine_label,
+    keywords = Res.string.settings_search_http_engine_keywords,
+    anchors = listOf(Res.string.settings_network_http_engine, Res.string.settings_network_http_engine_label),
   ),
   SettingsIndexEntry(
     category = SettingsCategory.Network,

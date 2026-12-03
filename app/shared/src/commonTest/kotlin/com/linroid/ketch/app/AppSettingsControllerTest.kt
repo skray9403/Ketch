@@ -9,6 +9,7 @@ import com.linroid.ketch.config.AiSettings
 import com.linroid.ketch.config.AppearanceConfig
 import com.linroid.ketch.config.CloseAction
 import com.linroid.ketch.config.DesktopSettings
+import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.config.KetchConfig
 import com.linroid.ketch.config.LlmProvider
 import com.linroid.ketch.config.LlmSettings
@@ -243,6 +244,16 @@ class AppSettingsControllerTest {
       controller.saveAccent(accent)
       assertEquals(accent, controller.accent)
     }
+  }
+  @Test
+  fun `saveHttpEngine persists backend selection`() {
+    val store = RecordingConfigStore()
+    val controller = AppSettingsController(store)
+    assertEquals(HttpEngineBackend.Ktor, controller.config.httpEngine)
+
+    controller.saveHttpEngine(HttpEngineBackend.Adm)
+    assertEquals(HttpEngineBackend.Adm, controller.config.httpEngine)
+    assertEquals(HttpEngineBackend.Adm, store.load().httpEngine)
   }
 }
 

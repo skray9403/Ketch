@@ -11,15 +11,24 @@ import com.linroid.ketch.app.components.KetchButton
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchButtonVariant
 import com.linroid.ketch.app.components.KetchChip
+import com.linroid.ketch.app.components.KetchSegmented
 import com.linroid.ketch.app.i18n.SEPARATOR
 import com.linroid.ketch.app.icons.KetchIcon
+import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.theme.KetchTheme
+import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.app.util.ipv4Addresses
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.settings_action_refresh
 import ketch.app.shared.generated.resources.settings_network_gone
+import ketch.app.shared.generated.resources.settings_network_http_engine
+import ketch.app.shared.generated.resources.settings_network_http_engine_adm
+import ketch.app.shared.generated.resources.settings_network_http_engine_adm_hint
+import ketch.app.shared.generated.resources.settings_network_http_engine_ktor
+import ketch.app.shared.generated.resources.settings_network_http_engine_ktor_hint
+import ketch.app.shared.generated.resources.settings_network_http_engine_label
 import ketch.app.shared.generated.resources.settings_network_http_only
 import ketch.app.shared.generated.resources.settings_network_looking
 import ketch.app.shared.generated.resources.settings_network_networks
@@ -109,6 +118,9 @@ fun NetworkSettings(state: AppState, device: InstanceEntry) {
     }
   }
   ProxySettings(state, device)
+  if (device is EmbeddedInstance) {
+    HttpEngineGroup(state)
+  }
 }
 
 /**
@@ -129,4 +141,38 @@ private fun NetworkKind.icon(): KetchIcon = when (this) {
   NetworkKind.VPN -> KetchIcon.Vpn
   NetworkKind.BLUETOOTH -> KetchIcon.Bluetooth
   NetworkKind.OTHER -> KetchIcon.Globe
+}
+
+/**
+ * Which HTTP engine backend the embedded instance uses for downloads (`Ktor` or `ADM`).
+ */
+@Composable
+private fun HttpEngineGroup(state: AppState) {
+  val selected = state.appSettings.config.httpEngine
+  SettingsGroup(title = stringResource(Res.string.settings_network_http_engine)) {
+    SettingsRow(
+      title = stringResource(Res.string.settings_network_http_engine_label),
+      description = stringResource(
+        when (selected) {
+          HttpEngineBackend.Ktor -> Res.string.settings_network_http_engine_ktor_hint
+          HttpEngineBackend.Adm -> Res.string.settings_network_http_engine_adm_hint
+        },
+      ),
+      trailing = {
+        KetchSegmented(
+          options = HttpEngineBackend.entries,
+          selected = selected,
+          onSelect = { state.appSettings.saveHttpEngine(it) },
+          label = {
+            stringResource(
+              when (it) {
+                HttpEngineBackend.Ktor -> Res.string.settings_network_http_engine_ktor
+                HttpEngineBackend.Adm -> Res.string.settings_network_http_engine_adm
+              },
+            )
+          },
+        )
+      },
+    )
+  }
 }
