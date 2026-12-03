@@ -5,25 +5,40 @@ import com.linroid.ketch.adm.http.cookies.TaskCookieJar
 import com.linroid.ketch.adm.http.probe.AdmProbe
 import com.linroid.ketch.adm.http.probe.AdmProbeConfig
 import com.linroid.ketch.adm.http.probe.ProbeCache
+import com.linroid.ketch.adm.http.ratelimit.AdmRateLimitConfig
+import com.linroid.ketch.adm.http.ratelimit.CombinedRateLimitGate
+import com.linroid.ketch.adm.http.ratelimit.HostRateLimitGate
+import com.linroid.ketch.adm.http.ratelimit.TaskRateLimitGate
+import com.linroid.ketch.adm.http.rules.AdmEngineDefaults
+import com.linroid.ketch.adm.http.rules.HostRuleRegistry
 import com.linroid.ketch.core.engine.InactiveTaskEngineException
 import com.linroid.ketch.core.engine.TaskGeneration
+import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Per-task execution state bound to a single [TaskGeneration].
  *
- * Owns the task-scoped [cookies] jar and [redirectHandler]. Closing one [AdmTaskState] is
- * irreversible and never invalidates a later generation created for the same [taskId].
+ * Owns the task-scoped [cookies] jar, [redirectHandler], [probeCache], [admProbe], and
+ * [taskRateLimitGate]. Closing one [AdmTaskState] is irreversible and never invalidates a later
+ * generation created for the same [taskId].
  */
 class AdmTaskState(
   val taskId: String,
   val generationId: Long,
-  clock: () -> Long = System::currentTimeMillis,
+  internal val clock: () -> Long = System::currentTimeMillis,
   publicSuffixMatcher: PublicSuffixMatcher = PublicSuffixMatcher.NONE,
   redirectConfig: AdmRedirectConfig = AdmRedirectConfig(),
   probeConfig: AdmProbeConfig = AdmProbeConfig(),
   ruleVersionProvider: () -> Long = { 0L },
+  internal val hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(),
+  internal val engineDefaults: AdmEngineDefaults = AdmEngineDefaults(
+    redirectConfig = redirectConfig,
+    probeConfig = probeConfig,
+  ),
+  hostRateLimitGate: HostRateLimitGate = HostRateLimitGate(clock = clock),
+  delayFn: suspend (Long) -> Unit = { delay(it) },
 ) {
   val generation: TaskGeneration = TaskGeneration(taskId = taskId, generationId = generationId)
 
@@ -36,26 +51,45 @@ class AdmTaskState(
     publicSuffixMatcher = publicSuffixMatcher,
   )
 
+  val taskRateLimitGate: TaskRateLimitGate = TaskRateLimitGate(
+    taskState = this,
+    maxConcurrent = engineDefaults.rateLimitConfig.maxConcurrentRequestsPerTask,
+    minIntervalMs = engineDefaults.rateLimitConfig.minTaskRequestIntervalMs,
+    clock = clock,
+    delayFn = delayFn,
+  )
+
+  internal val combinedRateLimitGate: CombinedRateLimitGate = CombinedRateLimitGate(
+    taskState = this,
+    taskGate = taskRateLimitGate,
+    hostGate = hostRateLimitGate,
+  )
+
   val redirectHandler: AdmRedirectHandler = AdmRedirectHandler(
     taskState = this,
-    config = redirectConfig,
+    config = engineDefaults.redirectConfig,
   )
 
   val probeCache: ProbeCache = ProbeCache(
     taskState = this,
     clock = clock,
-    ruleVersionProvider = ruleVersionProvider,
+    ruleVersionProvider = {
+      val customVersion = ruleVersionProvider()
+      val registryVersion = hostRuleRegistry.version
+      if (customVersion == 0L) registryVersion else registryVersion * 31L + customVersion
+    },
   )
 
   val admProbe: AdmProbe = AdmProbe(
     taskState = this,
-    config = probeConfig,
+    config = engineDefaults.probeConfig,
   )
 
   init {
     onClose {
       cookies.clearOnClose()
       probeCache.clearOnClose()
+      taskRateLimitGate.clearOnClose()
     }
   }
 

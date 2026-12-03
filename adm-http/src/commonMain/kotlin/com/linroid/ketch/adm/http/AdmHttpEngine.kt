@@ -6,6 +6,11 @@ import com.linroid.ketch.adm.http.probe.AdmProbeConfig
 import com.linroid.ketch.adm.http.probe.AdmProbeResult
 import com.linroid.ketch.adm.http.probe.ProbeCache
 import com.linroid.ketch.adm.http.probe.ProbeValidators
+import com.linroid.ketch.adm.http.ratelimit.AdmRateLimitConfig
+import com.linroid.ketch.adm.http.ratelimit.HostRateLimitGate
+import com.linroid.ketch.adm.http.ratelimit.TaskRateLimitGate
+import com.linroid.ketch.adm.http.rules.AdmEngineDefaults
+import com.linroid.ketch.adm.http.rules.HostRuleRegistry
 import com.linroid.ketch.api.Proxy
 import com.linroid.ketch.core.engine.HttpBody
 import com.linroid.ketch.core.engine.HttpEngine
@@ -14,6 +19,7 @@ import com.linroid.ketch.core.engine.InactiveTaskEngineException
 import com.linroid.ketch.core.engine.ServerInfo
 import com.linroid.ketch.core.engine.TaskGeneration
 import com.linroid.ketch.core.engine.TaskLifecycleGate
+import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -31,6 +37,12 @@ class AdmHttpEngine(
   private val clock: () -> Long = System::currentTimeMillis,
   private val publicSuffixMatcher: PublicSuffixMatcher = PublicSuffixMatcher.NONE,
   private val ruleVersionProvider: () -> Long = { 0L },
+  val hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(),
+  private val engineDefaults: AdmEngineDefaults = AdmEngineDefaults(
+    redirectConfig = redirectConfig,
+    probeConfig = probeConfig,
+  ),
+  private val delayFn: suspend (Long) -> Unit = { delay(it) },
 ) : HttpEngine {
 
   constructor(
@@ -40,13 +52,27 @@ class AdmHttpEngine(
     publicSuffixMatcher: PublicSuffixMatcher = PublicSuffixMatcher.NONE,
     probeConfig: AdmProbeConfig = AdmProbeConfig(),
     ruleVersionProvider: () -> Long = { 0L },
+    hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(),
+    rateLimitConfig: AdmRateLimitConfig = AdmRateLimitConfig(),
+    engineDefaults: AdmEngineDefaults = AdmEngineDefaults(
+      redirectConfig = redirectConfig,
+      probeConfig = probeConfig,
+      rateLimitConfig = rateLimitConfig,
+    ),
+    delayFn: suspend (Long) -> Unit = { delay(it) },
   ) : this(
-    rootResources = RootResources(transport = transport),
-    redirectConfig = redirectConfig,
-    probeConfig = probeConfig,
+    rootResources = RootResources(
+      transport = transport,
+      hostRateLimitGate = HostRateLimitGate(clock = clock, delayFn = delayFn),
+    ),
+    redirectConfig = engineDefaults.redirectConfig,
+    probeConfig = engineDefaults.probeConfig,
     clock = clock,
     publicSuffixMatcher = publicSuffixMatcher,
     ruleVersionProvider = ruleVersionProvider,
+    hostRuleRegistry = hostRuleRegistry,
+    engineDefaults = engineDefaults,
+    delayFn = delayFn,
   )
 
   constructor(
@@ -56,27 +82,44 @@ class AdmHttpEngine(
     publicSuffixMatcher: PublicSuffixMatcher = PublicSuffixMatcher.NONE,
     probeConfig: AdmProbeConfig = AdmProbeConfig(),
     ruleVersionProvider: () -> Long = { 0L },
+    hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(),
+    rateLimitConfig: AdmRateLimitConfig = AdmRateLimitConfig(),
+    engineDefaults: AdmEngineDefaults = AdmEngineDefaults(
+      redirectConfig = redirectConfig,
+      probeConfig = probeConfig,
+      rateLimitConfig = rateLimitConfig,
+    ),
+    delayFn: suspend (Long) -> Unit = { delay(it) },
   ) : this(
     rootResources = RootResources(
       transport = AdmTransportHttpEngineBridge(admTransport),
       admTransport = admTransport,
+      hostRateLimitGate = HostRateLimitGate(clock = clock, delayFn = delayFn),
     ),
-    redirectConfig = redirectConfig,
-    probeConfig = probeConfig,
+    redirectConfig = engineDefaults.redirectConfig,
+    probeConfig = engineDefaults.probeConfig,
     clock = clock,
     publicSuffixMatcher = publicSuffixMatcher,
     ruleVersionProvider = ruleVersionProvider,
+    hostRuleRegistry = hostRuleRegistry,
+    engineDefaults = engineDefaults,
+    delayFn = delayFn,
   )
 
   private val activeTasks = ConcurrentHashMap<String, AdmTaskState>()
   private val generationSeq = AtomicLong(0L)
   private val rootClosed = AtomicBoolean(false)
 
+  internal val hostRateLimitGate: HostRateLimitGate get() = rootResources.hostRateLimitGate
+
   internal fun activeTaskState(taskId: String): AdmTaskState? = activeTasks[taskId]
 
   internal fun taskCookies(taskId: String): TaskCookieJar? = activeTasks[taskId]?.cookies
 
   internal fun taskProbeCache(taskId: String): ProbeCache? = activeTasks[taskId]?.probeCache
+
+  internal fun taskRateLimitGate(taskId: String): TaskRateLimitGate? =
+    activeTasks[taskId]?.taskRateLimitGate
 
   private fun activeTransport(): HttpEngine {
     if (rootClosed.get() || rootResources.isClosed) {
@@ -101,6 +144,10 @@ class AdmHttpEngine(
           redirectConfig = redirectConfig,
           probeConfig = probeConfig,
           ruleVersionProvider = ruleVersionProvider,
+          hostRuleRegistry = hostRuleRegistry,
+          engineDefaults = engineDefaults,
+          hostRateLimitGate = rootResources.hostRateLimitGate,
+          delayFn = delayFn,
         )
       }
     }!!

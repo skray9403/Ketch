@@ -5,6 +5,9 @@ import com.linroid.ketch.adm.http.AdmRequest
 import com.linroid.ketch.adm.http.AdmResponse
 import com.linroid.ketch.adm.http.AdmResponseBody
 import com.linroid.ketch.adm.http.AdmTaskState
+import com.linroid.ketch.adm.http.ratelimit.RetryAfterParser
+import com.linroid.ketch.adm.http.rules.ConfigPrecedenceResolver
+import com.linroid.ketch.adm.http.rules.RequestConfigOverride
 import com.linroid.ketch.api.KetchError
 import com.linroid.ketch.api.UnsatisfiedRangeResponse
 import com.linroid.ketch.core.engine.ServerInfo
@@ -29,14 +32,28 @@ class AdmProbe internal constructor(
   ): AdmProbeResult {
     taskState.checkActive()
 
-    // HEAD remains non-authoritative unless explicitly enabled via config.
-    val effectiveMethod = if (method.equals("HEAD", ignoreCase = true) && !config.allowAuthoritativeHead) {
-      "GET"
-    } else {
-      method.uppercase()
-    }
+    val effectiveConfig = ConfigPrecedenceResolver.resolve(
+      url = url,
+      registry = taskState.hostRuleRegistry,
+      defaults = taskState.engineDefaults.copy(probeConfig = config),
+      requestOverride = RequestConfigOverride(headers = headers.toList()),
+    )
+    val effectiveProbeConfig = effectiveConfig.probeConfig
 
-    val probeRequest = buildProbeRequest(url = url, method = effectiveMethod, callerHeaders = headers)
+    // HEAD remains non-authoritative unless explicitly enabled via config or matched HostRule.
+    val effectiveMethod =
+      if (method.equals("HEAD", ignoreCase = true) && !effectiveProbeConfig.allowAuthoritativeHead) {
+        "GET"
+      } else {
+        method.uppercase()
+      }
+
+    val probeRequest = buildProbeRequest(
+      url = url,
+      method = effectiveMethod,
+      callerHeaders = headers,
+      maxPrefixBytes = effectiveProbeConfig.maxPrefixBytes,
+    )
     val effectiveCookieHeader = combinePreRequestCookies(
       callerCookies = probeRequest.headers("cookie"),
       jarCookie = taskState.cookies.cookieHeaderFor(url),
@@ -45,7 +62,11 @@ class AdmProbe internal constructor(
     val cacheKey = taskState.probeCache.buildKey(
       url = probeRequest.url,
       method = probeRequest.method,
-      requestHeaders = probeRequest.headers,
+      requestHeaders = effectiveConfig.headers.filterNot { (k, _) ->
+        k.equals("range", ignoreCase = true) || k.equals("accept-encoding", ignoreCase = true)
+      } + probeRequest.headers.filter { (k, _) ->
+        k.equals("range", ignoreCase = true) || k.equals("accept-encoding", ignoreCase = true)
+      },
       effectiveCookieHeader = effectiveCookieHeader,
     )
 
@@ -62,24 +83,34 @@ class AdmProbe internal constructor(
     val finalUrl = redirectResult.finalUrl
 
     return when (response.status) {
-      206 -> handle206(cacheKey, response, finalUrl)
-      200 -> handle200(cacheKey, response, finalUrl, effectiveMethod, headHint)
+      206 -> handle206(cacheKey, response, finalUrl, effectiveProbeConfig)
+      200 -> handle200(cacheKey, response, finalUrl, effectiveMethod, headHint, effectiveProbeConfig)
       416 -> {
         response.streamingBody?.close()
         throw build416Error(response)
       }
       429 -> {
         response.streamingBody?.close()
-        throw build429Error(response)
+        throw build429Error(
+          response = response,
+          nowMs = taskState.clock(),
+          maxRetryAfterMs = effectiveConfig.maxRetryAfterMs,
+        )
       }
-      in 201..299 -> handle200(cacheKey, response, finalUrl, effectiveMethod, headHint)
+      in 201..299 -> handle200(cacheKey, response, finalUrl, effectiveMethod, headHint, effectiveProbeConfig)
       else -> {
         response.streamingBody?.close()
+        val directive = RetryAfterParser.parseResponse(
+          response = response,
+          nowMs = taskState.clock(),
+          defaultRetryAfterMs = null,
+          maxRetryAfterMs = effectiveConfig.maxRetryAfterMs,
+        )
         throw KetchError.Http(
           code = response.status,
           statusMessage = "HTTP ${response.status}",
-          retryAfterSeconds = parseRetryAfterSeconds(response.header("retry-after")),
-          rateLimitRemaining = parseRateLimitRemaining(response),
+          retryAfterSeconds = directive?.retryAfterSeconds,
+          rateLimitRemaining = RetryAfterParser.parseRateLimitRemaining(response),
         )
       }
     }
@@ -89,6 +120,7 @@ class AdmProbe internal constructor(
     url: String,
     method: String,
     callerHeaders: Map<String, String>,
+    maxPrefixBytes: Int,
   ): AdmRequest {
     val headerList = callerHeaders.entries
       .filterNot { (k, _) ->
@@ -98,7 +130,7 @@ class AdmProbe internal constructor(
       .toMutableList()
 
     if (method != "HEAD") {
-      headerList.add("Range" to "bytes=0-${config.maxPrefixBytes - 1}")
+      headerList.add("Range" to "bytes=0-${maxPrefixBytes - 1}")
     }
     headerList.add("Accept-Encoding" to "identity")
 
@@ -109,6 +141,7 @@ class AdmProbe internal constructor(
     cacheKey: ProbeCacheKey,
     response: AdmResponse,
     finalUrl: String,
+    probeConfig: AdmProbeConfig,
   ): AdmProbeResult {
     val body = response.openBody()
     try {
@@ -125,9 +158,9 @@ class AdmProbe internal constructor(
       }
 
       val declaredLength = parsedRange.end - parsedRange.start + 1L
-      if (declaredLength > config.maxPrefixBytes.toLong()) {
+      if (declaredLength > probeConfig.maxPrefixBytes.toLong()) {
         throw InvalidProbeResponseException(
-          "206 probe range length $declaredLength exceeds maxPrefixBytes=${config.maxPrefixBytes}",
+          "206 probe range length $declaredLength exceeds maxPrefixBytes=${probeConfig.maxPrefixBytes}",
         )
       }
       if (parsedRange.total != null && parsedRange.total < parsedRange.end + 1L) {
@@ -136,10 +169,10 @@ class AdmProbe internal constructor(
         )
       }
 
-      val (prefixBytes, hitEof) = readPrefixBytes(body, config.maxPrefixBytes + 1)
-      if (prefixBytes.size > config.maxPrefixBytes) {
+      val (prefixBytes, hitEof) = readPrefixBytes(body, probeConfig.maxPrefixBytes + 1, probeConfig.maxPrefixBytes)
+      if (prefixBytes.size > probeConfig.maxPrefixBytes) {
         throw InvalidProbeResponseException(
-          "206 response body exceeded maxPrefixBytes=${config.maxPrefixBytes}",
+          "206 response body exceeded maxPrefixBytes=${probeConfig.maxPrefixBytes}",
         )
       }
       if (!hitEof || prefixBytes.size.toLong() != declaredLength) {
@@ -159,7 +192,7 @@ class AdmProbe internal constructor(
         contentDisposition = response.header("content-disposition"),
         statusCode = 206,
       )
-      taskState.probeCache.put(cacheKey, metadata, config.cacheTtlMs)
+      taskState.probeCache.put(cacheKey, metadata, probeConfig.cacheTtlMs)
       return AdmProbeResult(metadata = metadata, fromCache = false, webPageProbe = null)
     } finally {
       body.close()
@@ -172,9 +205,10 @@ class AdmProbe internal constructor(
     finalUrl: String,
     effectiveMethod: String,
     @Suppress("UNUSED_PARAMETER") headHint: ServerInfo?,
+    probeConfig: AdmProbeConfig,
   ): AdmProbeResult {
     val contentLength = response.header("content-length")?.toLongOrNull()?.takeIf { it >= 0L }
-    val supportsRanges = if (effectiveMethod == "HEAD" && config.allowAuthoritativeHead) {
+    val supportsRanges = if (effectiveMethod == "HEAD" && probeConfig.allowAuthoritativeHead) {
       response.header("accept-ranges")?.equals("bytes", ignoreCase = true) == true
     } else {
       false
@@ -194,20 +228,20 @@ class AdmProbe internal constructor(
 
     if (effectiveMethod == "HEAD") {
       response.streamingBody?.close()
-      taskState.probeCache.put(cacheKey, metadata, config.cacheTtlMs)
+      taskState.probeCache.put(cacheKey, metadata, probeConfig.cacheTtlMs)
       return AdmProbeResult(metadata = metadata, fromCache = false, webPageProbe = null)
     }
 
     val body = response.openBody()
     val prefixBytes = try {
-      readPrefixBytes(body, config.maxPrefixBytes).first
+      readPrefixBytes(body, probeConfig.maxPrefixBytes, probeConfig.maxPrefixBytes).first
     } catch (t: Throwable) {
       body.close()
       throw t
     }
 
     // Store metadata-only in ProbeCache (never the stream or prefix replay handle).
-    taskState.probeCache.put(cacheKey, metadata, config.cacheTtlMs)
+    taskState.probeCache.put(cacheKey, metadata, probeConfig.cacheTtlMs)
 
     val handoff = WebPageProbe(
       metadata = metadata,
@@ -221,8 +255,9 @@ class AdmProbe internal constructor(
   private suspend fun readPrefixBytes(
     body: AdmResponseBody,
     limit: Int,
+    initialCapacity: Int,
   ): Pair<ByteArray, Boolean> {
-    val out = ByteArrayOutputStream(minOf(limit, config.maxPrefixBytes))
+    val out = ByteArrayOutputStream(minOf(limit, initialCapacity))
     var remaining = limit
     var hitEof = false
     while (remaining > 0) {
@@ -292,19 +327,23 @@ class AdmProbe internal constructor(
       )
     }
 
-    internal fun build429Error(response: AdmResponse): KetchError.Http = KetchError.Http(
-      code = 429,
-      statusMessage = "Too Many Requests",
-      retryAfterSeconds = parseRetryAfterSeconds(response.header("retry-after")),
-      rateLimitRemaining = parseRateLimitRemaining(response),
-    )
-
-    private fun parseRetryAfterSeconds(value: String?): Long? =
-      value?.trim()?.toLongOrNull()?.takeIf { it >= 0L }
-
-    private fun parseRateLimitRemaining(response: AdmResponse): Long? {
-      val raw = response.header("x-ratelimit-remaining") ?: response.header("ratelimit-remaining")
-      return raw?.trim()?.toLongOrNull()?.takeIf { it >= 0L }
+    internal fun build429Error(
+      response: AdmResponse,
+      nowMs: Long = System.currentTimeMillis(),
+      maxRetryAfterMs: Long = Long.MAX_VALUE,
+    ): KetchError.Http {
+      val directive = RetryAfterParser.parseResponse(
+        response = response,
+        nowMs = nowMs,
+        defaultRetryAfterMs = null,
+        maxRetryAfterMs = maxRetryAfterMs,
+      )
+      return KetchError.Http(
+        code = 429,
+        statusMessage = "Too Many Requests",
+        retryAfterSeconds = directive?.retryAfterSeconds,
+        rateLimitRemaining = RetryAfterParser.parseRateLimitRemaining(response),
+      )
     }
   }
 }

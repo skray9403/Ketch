@@ -2,9 +2,15 @@ package com.linroid.ketch.adm.http
 
 import com.linroid.ketch.adm.http.cookies.CookieMatcher
 import com.linroid.ketch.adm.http.cookies.HttpOrigin
+import com.linroid.ketch.adm.http.ratelimit.RateLimitLease
+import com.linroid.ketch.adm.http.ratelimit.RetryAfterParser
+import com.linroid.ketch.adm.http.rules.ConfigPrecedenceResolver
+import com.linroid.ketch.adm.http.rules.EffectiveRequestConfig
+import com.linroid.ketch.adm.http.rules.RequestConfigOverride
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.net.URI
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Configuration for [AdmRedirectHandler]. */
 data class AdmRedirectConfig(
@@ -50,11 +56,12 @@ class InvalidRedirectException(
 ) : IllegalStateException("Invalid redirect Location '$location' on HTTP $status from $currentUrl")
 
 /**
- * Per-task redirect and cookie pipeline.
+ * Per-task redirect, cookie, host-rule, and rate-limit pipeline.
  *
  * Observes raw `3xx` responses from [AdmHttpTransport], updates [AdmTaskState.cookies] before
- * building the next hop, enforces cross-origin credential stripping, and checks task/coroutine
- * liveness before every hop.
+ * building the next hop, applies [ConfigPrecedenceResolver] and per-task/per-host rate-limit gates
+ * on every hop, records `429`/`Retry-After` cooldowns, enforces cross-origin credential stripping,
+ * and checks task/coroutine liveness before every hop.
  */
 class AdmRedirectHandler internal constructor(
   private val taskState: AdmTaskState,
@@ -70,14 +77,14 @@ class AdmRedirectHandler internal constructor(
   suspend fun execute(
     request: AdmRequest,
     transport: AdmHttpTransport,
-  ): AdmRedirectResult = runPipeline(request) { hopRequest ->
+  ): AdmRedirectResult = runPipeline(request, holdLeaseOnStreamBody = false) { hopRequest ->
     transport.execute(hopRequest)
   }
 
   suspend fun openStream(
     request: AdmRequest,
     transport: AdmHttpTransport,
-  ): AdmRedirectResult = runPipeline(request) { hopRequest ->
+  ): AdmRedirectResult = runPipeline(request, holdLeaseOnStreamBody = true) { hopRequest ->
     transport.openStream(hopRequest)
   }
 
@@ -86,12 +93,13 @@ class AdmRedirectHandler internal constructor(
     range: LongRange?,
     transport: AdmHttpTransport,
     onData: suspend (ByteArray) -> Unit,
-  ): AdmRedirectResult = runPipeline(request) { hopRequest ->
+  ): AdmRedirectResult = runPipeline(request, holdLeaseOnStreamBody = false) { hopRequest ->
     transport.stream(hopRequest, range, onData)
   }
 
   private suspend inline fun runPipeline(
     initialRequest: AdmRequest,
+    holdLeaseOnStreamBody: Boolean,
     crossinline send: suspend (AdmRequest) -> AdmResponse,
   ): AdmRedirectResult {
     var currentMethod = initialRequest.method.uppercase()
@@ -119,17 +127,25 @@ class AdmRedirectHandler internal constructor(
       currentCoroutineContext().ensureActive()
       taskState.checkActive()
 
-      val currentOrigin = CookieMatcher.parseUrl(currentUrl)?.origin
+      val parsedCurrentUrl = CookieMatcher.parseUrl(currentUrl)
+      val currentOrigin = parsedCurrentUrl?.origin
       if (initialOrigin != null && currentOrigin != null && currentOrigin != initialOrigin) {
         activeCallerCookie = null
       }
 
+      val effectiveConfig: EffectiveRequestConfig = ConfigPrecedenceResolver.resolve(
+        url = currentUrl,
+        registry = taskState.hostRuleRegistry,
+        defaults = taskState.engineDefaults.copy(redirectConfig = config),
+        requestOverride = RequestConfigOverride(headers = forwardedHeaders),
+      )
+
       val jarCookie = taskState.cookies.cookieHeaderFor(currentUrl)
       val combinedCookie = combineCookies(activeCallerCookie, jarCookie)
       val hopHeaders = if (combinedCookie != null) {
-        forwardedHeaders + ("Cookie" to combinedCookie)
+        effectiveConfig.headers + ("Cookie" to combinedCookie)
       } else {
-        forwardedHeaders
+        effectiveConfig.headers
       }
 
       val hopKey = RedirectHopKey(method = currentMethod, url = currentUrl, cookieHeader = combinedCookie)
@@ -146,7 +162,35 @@ class AdmRedirectHandler internal constructor(
         maxBodyBytes = initialRequest.maxBodyBytes,
       )
 
-      val response = send(hopRequest)
+      val hostForGate = parsedCurrentUrl?.host.orEmpty()
+      val lease = if (hostForGate.isNotEmpty()) {
+        taskState.combinedRateLimitGate.acquire(
+          host = hostForGate,
+          maxConcurrentPerHost = effectiveConfig.maxConcurrentRequestsPerHost,
+          minHostIntervalMs = effectiveConfig.minRequestIntervalMs,
+          respectCooldown = effectiveConfig.respectRetryAfter,
+        )
+      } else {
+        RateLimitLease.NOOP
+      }
+
+      var leaseTransferredToStream = false
+      val response = try {
+        val rawResponse = send(hopRequest)
+        observeRateLimitResponse(hostForGate, rawResponse, effectiveConfig)
+        if (!rawResponse.isRedirect && holdLeaseOnStreamBody && rawResponse.streamingBody != null) {
+          leaseTransferredToStream = true
+          rawResponse.copy(
+            streamingBody = LeaseHoldingResponseBody(rawResponse.streamingBody, lease),
+          )
+        } else {
+          rawResponse
+        }
+      } finally {
+        if (!leaseTransferredToStream) {
+          lease.release()
+        }
+      }
 
       // Always store Set-Cookie headers before evaluating/building the next hop.
       val setCookies = response.headers("set-cookie")
@@ -166,8 +210,12 @@ class AdmRedirectHandler internal constructor(
       // Close any intermediate redirect body before following the next hop.
       response.streamingBody?.close()
 
-      if (redirects >= config.maxRedirects) {
-        throw TooManyRedirectsException(maxRedirects = config.maxRedirects, visitedUrls = visitedUrls)
+      val effectiveRedirectConfig = effectiveConfig.redirectConfig
+      if (redirects >= effectiveRedirectConfig.maxRedirects) {
+        throw TooManyRedirectsException(
+          maxRedirects = effectiveRedirectConfig.maxRedirects,
+          visitedUrls = visitedUrls,
+        )
       }
 
       val location = response.header("location")
@@ -185,7 +233,7 @@ class AdmRedirectHandler internal constructor(
 
       when (response.status) {
         301, 302 -> {
-          if (config.convertPostToGetOn301And302 && currentMethod == "POST") {
+          if (effectiveRedirectConfig.convertPostToGetOn301And302 && currentMethod == "POST") {
             currentMethod = "GET"
             currentBody = null
             forwardedHeaders = stripBodyHeaders(forwardedHeaders)
@@ -214,6 +262,27 @@ class AdmRedirectHandler internal constructor(
     }
   }
 
+  private fun observeRateLimitResponse(
+    host: String,
+    response: AdmResponse,
+    effectiveConfig: EffectiveRequestConfig,
+  ) {
+    if (host.isEmpty() || !effectiveConfig.respectRetryAfter) return
+    val defaultFallback = if (response.status == 429) effectiveConfig.defaultRetryAfterMs else null
+    if (response.status != 429 && response.status != 503) return
+
+    val directive = RetryAfterParser.parseResponse(
+      response = response,
+      nowMs = taskState.clock(),
+      defaultRetryAfterMs = defaultFallback,
+      maxRetryAfterMs = effectiveConfig.maxRetryAfterMs,
+    ) ?: return
+
+    if (directive.delayMs > 0L) {
+      taskState.combinedRateLimitGate.recordCooldown(host, directive.retryAtMs)
+    }
+  }
+
   private fun combineCookies(callerCookie: String?, jarCookie: String?): String? = when {
     callerCookie.isNullOrEmpty() && jarCookie.isNullOrEmpty() -> null
     callerCookie.isNullOrEmpty() -> jarCookie
@@ -234,5 +303,24 @@ class AdmRedirectHandler internal constructor(
     if (scheme != "http" && scheme != "https") return null
     if (resolved.host.isNullOrBlank()) return null
     return resolved.toString()
+  }
+}
+
+private class LeaseHoldingResponseBody(
+  private val delegate: AdmResponseBody,
+  private val lease: RateLimitLease,
+) : AdmResponseBody {
+  private val closed = AtomicBoolean(false)
+
+  override suspend fun readChunk(maxBytes: Int): ByteArray? = delegate.readChunk(maxBytes)
+
+  override fun close() {
+    if (closed.compareAndSet(false, true)) {
+      try {
+        delegate.close()
+      } finally {
+        lease.release()
+      }
+    }
   }
 }
