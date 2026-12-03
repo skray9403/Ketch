@@ -7,6 +7,7 @@ import com.linroid.ketch.adm.http.ratelimit.RetryAfterParser
 import com.linroid.ketch.adm.http.rules.ConfigPrecedenceResolver
 import com.linroid.ketch.adm.http.rules.EffectiveRequestConfig
 import com.linroid.ketch.adm.http.rules.RequestConfigOverride
+import com.linroid.ketch.api.KetchError
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.net.URI
@@ -186,6 +187,9 @@ class AdmRedirectHandler internal constructor(
         } else {
           rawResponse
         }
+      } catch (e: KetchError.Http) {
+        observeRateLimitError(hostForGate, e, effectiveConfig)
+        throw e
       } finally {
         if (!leaseTransferredToStream) {
           lease.release()
@@ -280,6 +284,28 @@ class AdmRedirectHandler internal constructor(
 
     if (directive.delayMs > 0L) {
       taskState.combinedRateLimitGate.recordCooldown(host, directive.retryAtMs)
+    }
+  }
+
+  private fun observeRateLimitError(
+    host: String,
+    error: KetchError.Http,
+    effectiveConfig: EffectiveRequestConfig,
+  ) {
+    if (host.isEmpty() || !effectiveConfig.respectRetryAfter) return
+    if (error.code != 429 && error.code != 503) return
+    val delayMs = error.retryAfterSeconds?.let { sec ->
+      val ms = if (sec > Long.MAX_VALUE / 1000L) Long.MAX_VALUE else sec * 1000L
+      ms.coerceIn(0L, effectiveConfig.maxRetryAfterMs)
+    } ?: if (error.code == 429) {
+      effectiveConfig.defaultRetryAfterMs.coerceAtMost(effectiveConfig.maxRetryAfterMs)
+    } else {
+      return
+    }
+    if (delayMs > 0L) {
+      val now = taskState.clock()
+      val retryAt = if (delayMs > Long.MAX_VALUE - now) Long.MAX_VALUE else now + delayMs
+      taskState.combinedRateLimitGate.recordCooldown(host, retryAt)
     }
   }
 
