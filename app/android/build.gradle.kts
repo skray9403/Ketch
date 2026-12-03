@@ -138,6 +138,7 @@ dependencies {
   implementation(projects.config)
   implementation(projects.app.shared)
   implementation(projects.ai.discover)
+  implementation(projects.admHttp)
   implementation(projects.library.core)
   implementation(projects.library.ktor)
   implementation(projects.library.ftp)

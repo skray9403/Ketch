@@ -17,6 +17,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.URI
+import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Configuration for [UrlConnectionAdmTransport]. */
@@ -38,17 +39,27 @@ data class UrlConnectionTransportConfig(
  * Always disables automatic redirect following (`instanceFollowRedirects = false`) and preserves
  * multi-valued response headers (such as multiple `Set-Cookie` headers) so [AdmRedirectHandler]
  * owns the entire redirect, cookie, host-rule, and rate-limit lifecycle.
+ *
+ * @param connectionOpener optional hook to open an [HttpURLConnection] (e.g. bound to a specific
+ *   Android `Network` via `network.openConnection(url)`).
  */
 class UrlConnectionAdmTransport(
   private val config: UrlConnectionTransportConfig = UrlConnectionTransportConfig(),
   private val proxy: Proxy = Proxy.System,
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+  private val connectionOpener: (URL, java.net.Proxy?) -> HttpURLConnection = { url, javaProxy ->
+    (if (javaProxy != null) url.openConnection(javaProxy) else url.openConnection()) as HttpURLConnection
+  },
 ) : AdmHttpTransport {
 
   override val supportsProxies: Boolean = true
 
   override fun withProxy(proxy: Proxy): AdmHttpTransport =
-    if (proxy == this.proxy) this else UrlConnectionAdmTransport(config, proxy, ioDispatcher)
+    if (proxy == this.proxy) {
+      this
+    } else {
+      UrlConnectionAdmTransport(config, proxy, ioDispatcher, connectionOpener)
+    }
 
   override suspend fun execute(request: AdmRequest): AdmResponse = withContext(ioDispatcher) {
     val conn = openConnection(request, range = null)
@@ -192,7 +203,7 @@ class UrlConnectionAdmTransport(
   private fun openConnection(request: AdmRequest, range: LongRange?): HttpURLConnection {
     val url = URI(request.url).toURL()
     val javaProxy = resolveJavaProxy(url.host)
-    val conn = (if (javaProxy != null) url.openConnection(javaProxy) else url.openConnection()) as HttpURLConnection
+    val conn = connectionOpener(url, javaProxy)
     conn.instanceFollowRedirects = false
     conn.connectTimeout = config.connectTimeoutMs
     conn.readTimeout = config.readTimeoutMs

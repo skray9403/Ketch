@@ -486,6 +486,8 @@ class AdmHttpEngine(
       }
     }
   }
+
+  companion object
 }
 
 /**
