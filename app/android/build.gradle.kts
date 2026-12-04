@@ -16,6 +16,7 @@ kotlin {
 android {
   namespace = "com.linroid.ketch.app.android"
   compileSdk = libs.versions.android.compileSdk.get().toInt()
+  compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
   defaultConfig {
     applicationId = "com.linroid.ketch.app"
