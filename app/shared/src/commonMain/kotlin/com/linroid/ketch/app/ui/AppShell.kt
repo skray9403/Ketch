@@ -1,6 +1,11 @@
 package com.linroid.ketch.app.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +39,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.NavigationEventState
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.linroid.ketch.app.components.LocalDeviceTypes
 import com.linroid.ketch.app.input.CommandScope
@@ -54,6 +60,7 @@ import com.linroid.ketch.app.state.StatusFilter
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchTheme
+import com.linroid.ketch.app.ui.common.predictiveBackTransform
 import com.linroid.ketch.app.ui.connect.ConnectHost
 import com.linroid.ketch.app.ui.connect.ConnectLanding
 import com.linroid.ketch.app.ui.connections.ConnectionsScreen
@@ -172,10 +179,11 @@ private fun ShellContent(appState: AppState, openSettingsRequests: Flow<Unit>) {
   }
   ShellRequests(appState, shell, openSettingsRequests)
   val backLeadsHome = isMobilePlatform || layout.navigation == ShellNavigation.Phone
+  val backState = rememberNavigationEventState(NavigationEventInfo.None)
   if (backLeadsHome && shell.destination != AppDestination.Downloads && !shell.settingsOpen) {
     // Back leads home to Downloads; Settings and the phone's search handle it first.
     NavigationBackHandler(
-      state = rememberNavigationEventState(NavigationEventInfo.None),
+      state = backState,
       onBackCompleted = { shell.show(AppDestination.Downloads) },
     )
   }
@@ -250,9 +258,9 @@ private fun ShellContent(appState: AppState, openSettingsRequests: Flow<Unit>) {
           // No device to show yet, as in the web app before one is connected.
           ConnectLanding(appState)
         } else if (layout.navigation == ShellNavigation.Phone) {
-          PhoneShell(shell, commands, destinations, windowDrop)
+          PhoneShell(shell, commands, destinations, windowDrop, backState)
         } else {
-          WideShell(shell, destinations, layout, windowDrop)
+          WideShell(shell, destinations, layout, windowDrop, backState)
         }
       }
     }
@@ -378,6 +386,7 @@ private fun WideShell(
   destinations: List<AppDestination>,
   layout: KetchLayout,
   windowDrop: DropHoverState,
+  backState: NavigationEventState<*>,
 ) {
   val appState = shell.app
   val spacing = KetchTheme.spacing
@@ -430,11 +439,26 @@ private fun WideShell(
       }
     },
   ) {
+    val motion = KetchTheme.motion
+    val contentModifier = Modifier.fillMaxSize().predictiveBackTransform(
+      transitionStateProvider = { backState.transitionState },
+      shape = KetchTheme.shapes.dialog,
+      reduced = motion.reduced,
+    )
     // Desktop shows Settings in a window of its own; elsewhere it takes the card's place.
-    if (shell.settingsOpen) {
-      SettingsHost(appState, appState.settingsRequest, onClose = shell::closeSettings)
-    } else {
-      Destination(shell.destination, appState, layout)
+    AnimatedContent(
+      targetState = shell.settingsOpen to shell.destination,
+      modifier = contentModifier,
+      transitionSpec = {
+        fadeIn(motion.expressiveEffects) togetherWith fadeOut(motion.expressiveFastEffects)
+      },
+      label = "wide_shell_content",
+    ) { (settingsOpen, destination) ->
+      if (settingsOpen) {
+        SettingsHost(appState, appState.settingsRequest, onClose = shell::closeSettings)
+      } else {
+        Destination(destination, appState, layout)
+      }
     }
   }
 }
@@ -449,21 +473,51 @@ private fun PhoneShell(
   commands: ShellCommands,
   destinations: List<AppDestination>,
   windowDrop: DropHoverState,
+  backState: NavigationEventState<*>,
 ) {
   val appState = shell.app
   val spacing = KetchTheme.spacing
-  if (shell.settingsOpen) {
-    // Settings covers the whole shell as a page with its own way back.
-    Box(
-      Modifier
-        .fillMaxSize()
-        .background(KetchTheme.colors.surface)
-        .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
-      SettingsHost(appState, appState.settingsRequest, onClose = shell::closeSettings)
+  val motion = KetchTheme.motion
+  AnimatedContent(
+    targetState = shell.settingsOpen,
+    transitionSpec = {
+      if (targetState) {
+        (slideInHorizontally(motion.expressiveIntOffset) { it / 4 } +
+          fadeIn(motion.expressiveEffects)) togetherWith fadeOut(motion.expressiveFastEffects)
+      } else {
+        fadeIn(motion.expressiveEffects) togetherWith
+          (slideOutHorizontally(motion.expressiveIntOffset) { it / 4 } +
+            fadeOut(motion.expressiveFastEffects))
+      }
+    },
+    label = "phone_settings_shell",
+  ) { settingsOpen ->
+    if (settingsOpen) {
+      // Settings covers the whole shell as a page with its own way back.
+      Box(
+        Modifier
+          .fillMaxSize()
+          .background(KetchTheme.colors.surface)
+          .windowInsetsPadding(WindowInsets.safeDrawing),
+      ) {
+        SettingsHost(appState, appState.settingsRequest, onClose = shell::closeSettings)
+      }
+    } else {
+      PhoneMainShell(shell, commands, destinations, windowDrop, backState)
     }
-    return
   }
+}
+
+@Composable
+private fun PhoneMainShell(
+  shell: ShellState,
+  commands: ShellCommands,
+  destinations: List<AppDestination>,
+  windowDrop: DropHoverState,
+  backState: NavigationEventState<*>,
+) {
+  val appState = shell.app
+  val spacing = KetchTheme.spacing
   LaunchedEffect(shell) {
     // A search typed on a wider window, restored after Android recreated the activity, or set
     // from elsewhere shows in the search field, so it never filters the list out of sight.
@@ -552,7 +606,24 @@ private fun PhoneShell(
       if (shell.destination != AppDestination.Devices) DropBerths(appState, windowDrop)
     },
   ) {
-    Destination(shell.destination, appState, LocalKetchLayout.current)
+    val motion = KetchTheme.motion
+    val layout = LocalKetchLayout.current
+    AnimatedContent(
+      targetState = shell.destination,
+      modifier = Modifier.fillMaxSize().predictiveBackTransform(
+        transitionStateProvider = { backState.transitionState },
+        shape = KetchTheme.shapes.dialog,
+        reduced = motion.reduced,
+      ),
+      transitionSpec = {
+        (fadeIn(motion.expressiveEffects) +
+          scaleIn(motion.expressiveSpatial, initialScale = 0.96f)) togetherWith
+          fadeOut(motion.expressiveFastEffects)
+      },
+      label = "phone_destination",
+    ) { destination ->
+      Destination(destination, appState, layout)
+    }
   }
 }
 

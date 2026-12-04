@@ -36,7 +36,9 @@ private val ExpressiveScheme: MotionScheme = MotionScheme.expressive()
  * @property headGlide write heads, matching the engine's 200 ms progress cadence.
  * @property expressiveSpatial Material 3 Expressive spatial spring for layout and bounds transitions.
  * @property expressiveEffects Material 3 Expressive effects spring for opacity and color transitions.
+ * @property expressiveFastEffects Material 3 Expressive fast effects spring for snappy exit fades.
  * @property expressiveIntSize Material 3 Expressive spatial spring for animated content size transitions.
+ * @property expressiveIntOffset Material 3 Expressive spatial spring for screen slide transitions.
  * @property pulse period of the Downloading and Connecting pulse; 0 when there is none.
  * @property pulseAlpha starting alpha of the pulse halo, which fades to 0.
  * @property pulseGrowth how far the pulse halo grows past the dot.
@@ -58,7 +60,9 @@ data class KetchMotion(
   val headGlide: FiniteAnimationSpec<Float> = tween(200, easing = LinearEasing),
   val expressiveSpatial: FiniteAnimationSpec<Float> = ExpressiveScheme.defaultSpatialSpec(),
   val expressiveEffects: FiniteAnimationSpec<Float> = ExpressiveScheme.defaultEffectsSpec(),
+  val expressiveFastEffects: FiniteAnimationSpec<Float> = ExpressiveScheme.fastEffectsSpec(),
   val expressiveIntSize: FiniteAnimationSpec<IntSize> = ExpressiveScheme.defaultSpatialSpec(),
+  val expressiveIntOffset: FiniteAnimationSpec<IntOffset> = ExpressiveScheme.defaultSpatialSpec(),
   val pulse: Int = 1600,
   val pulseAlpha: Float = 0.28f,
   val pulseGrowth: Dp = 5.dp,
@@ -80,7 +84,9 @@ fun ketchMotion(reduceMotion: Boolean = false): KetchMotion {
     headGlide = snap(),
     expressiveSpatial = snap(),
     expressiveEffects = snap(),
+    expressiveFastEffects = snap(),
     expressiveIntSize = snap(),
+    expressiveIntOffset = snap(),
     pulse = 0,
     reduced = true,
   )
