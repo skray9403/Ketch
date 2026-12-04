@@ -13,6 +13,9 @@ class KetchMotionTest {
     assertIs<SnapSpec<*>>(motion.progressSpring)
     assertIs<SnapSpec<*>>(motion.placementSpring)
     assertIs<SnapSpec<*>>(motion.headGlide)
+    assertIs<SnapSpec<*>>(motion.expressiveSpatial)
+    assertIs<SnapSpec<*>>(motion.expressiveEffects)
+    assertIs<SnapSpec<*>>(motion.expressiveIntSize)
     assertTrue(motion.reduced)
   }
 }

@@ -2,7 +2,9 @@ package com.linroid.ketch.app.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -75,6 +77,7 @@ fun KetchTheme(
 }
 
 /** Provides the design tokens and a Material theme mapped onto them to [content]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun KetchTokens(
   darkTheme: Boolean,
@@ -102,8 +105,9 @@ private fun KetchTokens(
       LocalKetchDensity provides resolvedDensity,
       LocalWindowChrome provides windowChrome,
     ) {
-      MaterialTheme(
+      MaterialExpressiveTheme(
         colorScheme = remember(colors) { colors.toMaterialColorScheme() },
+        motionScheme = MotionScheme.expressive(),
         typography = remember(typography) { typography.toMaterialTypography() },
         shapes = remember(shapes) { shapes.toMaterialShapes() },
         content = content,

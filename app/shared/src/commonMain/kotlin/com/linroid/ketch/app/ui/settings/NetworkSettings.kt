@@ -1,6 +1,13 @@
 package com.linroid.ketch.app.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
@@ -149,15 +156,11 @@ private fun NetworkKind.icon(): KetchIcon = when (this) {
 @Composable
 private fun HttpEngineGroup(state: AppState) {
   val selected = state.appSettings.config.httpEngine
+  val motion = KetchTheme.motion
   SettingsGroup(title = stringResource(Res.string.settings_network_http_engine)) {
     SettingsRow(
       title = stringResource(Res.string.settings_network_http_engine_label),
-      description = stringResource(
-        when (selected) {
-          HttpEngineBackend.Ktor -> Res.string.settings_network_http_engine_ktor_hint
-          HttpEngineBackend.Adm -> Res.string.settings_network_http_engine_adm_hint
-        },
-      ),
+      modifier = Modifier.animateContentSize(animationSpec = motion.expressiveIntSize),
       trailing = {
         KetchSegmented(
           options = HttpEngineBackend.entries,
@@ -173,6 +176,25 @@ private fun HttpEngineGroup(state: AppState) {
           },
         )
       },
-    )
+    ) {
+      AnimatedContent(
+        targetState = selected,
+        transitionSpec = {
+          fadeIn(motion.expressiveEffects) togetherWith fadeOut(motion.expressiveEffects)
+        },
+        label = "httpEngineDescription",
+      ) { backend ->
+        Text(
+          text = stringResource(
+            when (backend) {
+              HttpEngineBackend.Ktor -> Res.string.settings_network_http_engine_ktor_hint
+              HttpEngineBackend.Adm -> Res.string.settings_network_http_engine_adm_hint
+            },
+          ),
+          style = KetchTheme.typography.caption,
+          color = KetchTheme.colors.textSecondary,
+        )
+      }
+    }
   }
 }

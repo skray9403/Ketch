@@ -150,6 +150,7 @@ dependencies {
   implementation(projects.library.sqlite)
   implementation(projects.library.server)
   implementation(libs.dnssd)
+  implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   debugImplementation(libs.compose.uiTooling)
 }
