@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.log.KetchLogger
 import com.linroid.ketch.api.log.describeCauses
 import com.linroid.ketch.app.components.KetchButton
+import com.linroid.ketch.app.components.SegmentedPosition
+import com.linroid.ketch.app.components.expressivePressScale
+import com.linroid.ketch.app.components.rememberExpressiveSegmentedShape
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchButtonVariant
 import com.linroid.ketch.app.components.KetchEyebrow
@@ -157,8 +160,8 @@ internal fun Launchpad(state: AppState, phone: Boolean, modifier: Modifier = Mod
       }
       if (phone) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          PasteTile(state, phone = true, modifier = Modifier.fillMaxWidth(), shape = KetchTheme.shapes.groupedTop)
-          TorrentTile(state, phone = true, modifier = Modifier.fillMaxWidth(), shape = KetchTheme.shapes.groupedBottom)
+          PasteTile(state, phone = true, modifier = Modifier.fillMaxWidth(), position = SegmentedPosition.Top)
+          TorrentTile(state, phone = true, modifier = Modifier.fillMaxWidth(), position = SegmentedPosition.Bottom)
         }
       } else {
         Row(
@@ -176,7 +179,7 @@ internal fun Launchpad(state: AppState, phone: Boolean, modifier: Modifier = Mod
 
 /** Tile 1: adds the link on the clipboard, read as each platform allows. */
 @Composable
-private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg) {
+private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, position: SegmentedPosition? = null) {
   val clipboard = rememberSystemClipboard()
   val scope = rememberCoroutineScope()
   val clip = rememberClipboardLink(state, clipboard, skipOffered = false)
@@ -199,7 +202,7 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, shape
       onClick = { state.quickAdd(listOf(clip.url)) },
       modifier = modifier,
       compact = phone,
-      shape = shape,
+      position = position,
     )
     ClipboardLink.Maybe -> LaunchTile(
       icon = KetchIcon.Link,
@@ -210,7 +213,7 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, shape
       onClick = paste,
       modifier = modifier,
       compact = phone,
-      shape = shape,
+      position = position,
     )
     ClipboardLink.None -> LaunchTile(
       icon = KetchIcon.Link,
@@ -224,14 +227,14 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, shape
       onClick = { state.openIntake() },
       modifier = modifier,
       compact = phone,
-      shape = shape,
+      position = position,
     )
   }
 }
 
 /** Tile 2: drop a link or `.torrent` file on the window, or pick a `.torrent` file. */
 @Composable
-private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg) {
+private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier, position: SegmentedPosition? = null) {
   val picker = rememberFilePicker()
   val scope = rememberCoroutineScope()
   LaunchTile(
@@ -257,7 +260,7 @@ private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier, sha
     },
     modifier = modifier,
     compact = phone,
-    shape = shape,
+    position = position,
   )
 }
 
@@ -335,14 +338,20 @@ private fun LaunchTile(
   hint: String? = null,
   action: String? = null,
   compact: Boolean = false,
-  shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg,
+  position: SegmentedPosition? = null,
 ) {
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   val interactions = remember { MutableInteractionSource() }
+  val shape = if (position != null) {
+    rememberExpressiveSegmentedShape(position, interactions)
+  } else {
+    KetchTheme.shapes.lg
+  }
   val overlay = rememberInteractionOverlay(interactions)
   val focus = rememberFocusVisibility()
   val frame = modifier
+    .expressivePressScale(interactions, pressedScale = 0.975f)
     .focusRing(focus.visible, shape, colors.focusRing)
     .clip(shape)
     .background(colors.surface)

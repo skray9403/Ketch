@@ -1,6 +1,6 @@
 package com.linroid.ketch.app.ui.downloads
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.app.components.KetchFileTypeChipDefaults
+import com.linroid.ketch.app.components.expressiveFadeScale
 import com.linroid.ketch.app.input.onContextClick
 import com.linroid.ketch.app.input.onEmptyClick
 import com.linroid.ketch.app.instance.RemoteInstance
@@ -455,9 +456,9 @@ private fun TabArea(page: DownloadsPage, view: TaskListView, showsTable: Boolean
   val finished = if (view.filter == StatusFilter.Done) finishedRows(state) else emptyList()
   val selected = actions.selectedRows
   val motion = KetchTheme.motion
-  Crossfade(
+  AnimatedContent(
     targetState = selected.size >= 2,
-    animationSpec = tween(motion.short, easing = motion.easeStandard),
+    transitionSpec = { expressiveFadeScale(motion) },
     label = "tabArea",
   ) { selecting ->
     if (selecting) {
@@ -552,8 +553,14 @@ private fun PageBodyContent(
       }
     }
   }
+  val motion = KetchTheme.motion
   if (content == PageContent.Rows) WatchShownTasks(state, page.listState)
-  when (content) {
+  AnimatedContent(
+    targetState = content,
+    transitionSpec = { expressiveFadeScale(motion) },
+    label = "downloads_page_body",
+  ) { activeContent ->
+    when (activeContent) {
     PageContent.Blank -> Box(Modifier.fillMaxSize())
     PageContent.Loading -> SkeletonRows(
       rowHeight = if (showsTable) density.tableRow else density.listRow,
@@ -617,6 +624,7 @@ private fun PageBodyContent(
         groupAction = { group -> RetryGroup(page, group) },
       )
     }
+  }
   }
 }
 

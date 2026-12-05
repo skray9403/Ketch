@@ -193,9 +193,9 @@ internal fun LazyItemScope.placement(): Modifier {
   val motion = KetchTheme.motion
   if (motion.reduced) return Modifier
   return Modifier.animateItem(
-    fadeInSpec = tween(motion.short),
-    placementSpec = motion.placementSpring,
-    fadeOutSpec = tween(motion.short),
+    fadeInSpec = motion.expressiveEffects,
+    placementSpec = motion.expressiveIntOffset,
+    fadeOutSpec = motion.expressiveFastEffects,
   )
 }
 

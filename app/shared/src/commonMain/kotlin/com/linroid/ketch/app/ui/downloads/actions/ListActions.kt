@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.app.components.KetchCheckbox
+import com.linroid.ketch.app.components.expressivePressScale
 import com.linroid.ketch.app.components.focusRing
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.LocalAppState
@@ -230,7 +231,7 @@ internal fun TaskRowFrame(
       // Fades by alpha alone: Color.Transparent is transparent black, which flashes grey.
       else -> colors.surfaceHover.copy(alpha = 0f)
     },
-    animationSpec = tween(motion.micro),
+    animationSpec = motion.expressiveColor,
   )
   val pointer = KetchTheme.density == KetchDensity.Compact
   val state = RowFrameState(hovered, selected, isSelectionMode(actions.selection.count, pointer))
@@ -238,6 +239,7 @@ internal fun TaskRowFrame(
   val actionsLabel = stringResource(Res.string.downloads_row_show_actions)
   Box(
     modifier = modifier
+      .expressivePressScale(interactions, pressedScale = 0.985f)
       // Inside the row, so neighbors and the card edge never cut the ring off.
       .focusRing(focused && keyboard.focusVisible, shape, colors.focusRing, gap = -spacing.s1)
       .clip(shape)

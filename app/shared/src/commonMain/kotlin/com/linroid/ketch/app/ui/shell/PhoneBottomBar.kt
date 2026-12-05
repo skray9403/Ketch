@@ -1,19 +1,23 @@
 package com.linroid.ketch.app.ui.shell
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -44,6 +48,7 @@ internal fun PhoneBottomBar(
   badges: Map<AppDestination, NavBadge> = emptyMap(),
 ) {
   val colors = KetchTheme.colors
+  val motion = KetchTheme.motion
   val itemColors = NavigationBarItemDefaults.colors(
     selectedIconColor = colors.accentText,
     selectedTextColor = colors.textPrimary,
@@ -59,16 +64,39 @@ internal fun PhoneBottomBar(
     ) {
       for (entry in destinations) {
         val isSelected = entry == selected
+        val interactions = remember(entry) { MutableInteractionSource() }
+        val pressed by interactions.collectIsPressedAsState()
+        val iconScale by animateFloatAsState(
+          targetValue = when {
+            motion.reduced -> 1f
+            pressed -> 0.88f
+            isSelected -> 1.10f
+            else -> 1f
+          },
+          animationSpec = motion.expressiveFastSpatial,
+          label = "nav_icon_scale_${entry.name}",
+        )
+        val iconTint by animateColorAsState(
+          targetValue = if (isSelected) colors.accentText else colors.textSecondary,
+          animationSpec = motion.expressiveColor,
+          label = "nav_icon_tint_${entry.name}",
+        )
         NavigationBarItem(
           selected = isSelected,
           onClick = { onSelect(entry) },
+          interactionSource = interactions,
           icon = {
             val count = badges[entry]
-            Box {
+            Box(
+              modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+              },
+            ) {
               KetchIconImage(
                 icon = entry.icon,
                 size = KetchTheme.density.navGlyph,
-                tint = if (isSelected) colors.accentText else colors.textSecondary,
+                tint = iconTint,
               )
               if (count != null) {
                 KetchGlyphBadge(

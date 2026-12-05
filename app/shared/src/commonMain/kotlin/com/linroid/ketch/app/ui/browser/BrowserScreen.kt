@@ -1,6 +1,8 @@
 package com.linroid.ketch.app.ui.browser
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.linroid.ketch.app.components.expressivePressScale
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -891,13 +893,19 @@ private fun ChromeNewTabPage(
       modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
     ) {
       for (site in CHROME_SHORTCUTS) {
+        val tileInteractions = remember(site.url) { MutableInteractionSource() }
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(spacing.s2),
           modifier = Modifier
             .width(72.dp)
+            .expressivePressScale(tileInteractions, pressedScale = 0.92f)
             .clip(shapes.md)
-            .clickable(role = Role.Button) { onSubmit(site.url) }
+            .clickable(
+              interactionSource = tileInteractions,
+              indication = null,
+              role = Role.Button,
+            ) { onSubmit(site.url) }
             .padding(vertical = spacing.s1),
         ) {
           Surface(

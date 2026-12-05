@@ -3,6 +3,7 @@ package com.linroid.ketch.app.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -583,10 +584,12 @@ private fun PhoneMainShell(
       val motion = KetchTheme.motion
       AnimatedVisibility(
         visible = downloads && !selecting && fabShown,
-        enter = slideInVertically(tween(motion.short, easing = motion.easeDecelerate)) { it } +
-          fadeIn(tween(motion.short)),
-        exit = slideOutVertically(tween(motion.short, easing = motion.easeAccelerate)) { it } +
-          fadeOut(tween(motion.short)),
+        enter = slideInVertically(motion.expressiveIntOffset) { it } +
+          scaleIn(motion.expressiveFastSpatial, initialScale = 0.85f) +
+          fadeIn(motion.expressiveEffects),
+        exit = slideOutVertically(motion.expressiveIntOffset) { it } +
+          scaleOut(motion.expressiveFastSpatial, targetScale = 0.85f) +
+          fadeOut(motion.expressiveFastEffects),
         modifier = Modifier.align(Alignment.BottomEnd).padding(spacing.s4),
       ) {
         AddFab(

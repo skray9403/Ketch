@@ -64,7 +64,11 @@ import com.linroid.ketch.api.SpeedSettings
 import com.linroid.ketch.app.components.DevicePennant
 import com.linroid.ketch.app.components.DevicePennantDefaults
 import com.linroid.ketch.app.components.KetchEyebrow
+import com.linroid.ketch.app.components.ExpressiveTonalIconButton
 import com.linroid.ketch.app.components.KetchHueTile
+import com.linroid.ketch.app.components.SegmentedPosition
+import com.linroid.ketch.app.components.expressivePressScale
+import com.linroid.ketch.app.components.rememberExpressiveSegmentedShape
 import com.linroid.ketch.app.components.KetchHueTileDefaults
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchMenu
@@ -463,19 +467,10 @@ internal fun SettingsList(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s3)) {
       if (onClose != null) {
-        FilledTonalIconButton(
+        ExpressiveTonalIconButton(
+          icon = KetchIcon.ChevronLeft,
           onClick = onClose,
-          colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = colors.surface,
-            contentColor = colors.textPrimary,
-          ),
-        ) {
-          KetchIconImage(
-            icon = KetchIcon.ChevronLeft,
-            size = 20.dp,
-            tint = colors.textPrimary,
-          )
-        }
+        )
       }
       Text(
         text = stringResource(Res.string.settings_title),
@@ -489,7 +484,6 @@ internal fun SettingsList(
       results()
       return@Column
     }
-    val shapes = KetchTheme.shapes
     for (section in SettingsSection.entries) {
       val pages = categories.filter { it.section == section }
       if (pages.isEmpty()) continue
@@ -507,18 +501,23 @@ internal fun SettingsList(
           verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
           pages.forEachIndexed { index, category ->
-            val itemShape = when {
-              pages.size == 1 -> shapes.card
-              index == 0 -> shapes.groupedTop
-              index == pages.lastIndex -> shapes.groupedBottom
-              else -> shapes.groupedMiddle
+            val position = when {
+              pages.size == 1 -> SegmentedPosition.Single
+              index == 0 -> SegmentedPosition.Top
+              index == pages.lastIndex -> SegmentedPosition.Bottom
+              else -> SegmentedPosition.Middle
             }
+            val interactions = remember(category) { MutableInteractionSource() }
+            val itemShape = rememberExpressiveSegmentedShape(position, interactions)
             Surface(
               onClick = { onOpen(category) },
               shape = itemShape,
               color = colors.surface,
               contentColor = colors.textPrimary,
-              modifier = Modifier.fillMaxWidth(),
+              interactionSource = interactions,
+              modifier = Modifier
+                .fillMaxWidth()
+                .expressivePressScale(interactions, pressedScale = 0.98f),
             ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,

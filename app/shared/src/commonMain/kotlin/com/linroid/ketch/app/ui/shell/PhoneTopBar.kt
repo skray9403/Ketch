@@ -1,5 +1,6 @@
 package com.linroid.ketch.app.ui.shell
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -53,6 +54,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.linroid.ketch.app.components.DevicePennant
+import com.linroid.ketch.app.components.ExpressiveTonalIconButton
+import com.linroid.ketch.app.components.expressiveFadeScale
+import com.linroid.ketch.app.components.expressivePressScale
 import com.linroid.ketch.app.components.DevicePennantDefaults
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchMenu
@@ -192,55 +196,57 @@ internal fun PhoneTopBar(
   menu: (KetchMenuScope.() -> Unit)? = null,
 ) {
   val state = shell.app
-  if (shell.searchOpen) {
-    Box {
-      SearchBar(shell)
-      // ⌘J reaches Activity while the search shows too.
-      ActivityPopover(
-        state = state,
-        expanded = shell.pulseBar.activityOpen,
-        onDismissRequest = { shell.pulseBar.activityOpen = false },
-      )
-    }
-    return
-  }
-  val spacing = KetchTheme.spacing
-  val colors = KetchTheme.colors
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s2),
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(BarHeight)
-      .padding(horizontal = spacing.s4),
-  ) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        text = shell.destination.label.resolve(),
-        style = KetchTheme.typography.largeTitle,
-        color = colors.textPrimary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      PulseSubtitle(
-        state = state,
-        onClick = { shell.pulseSheetOpen = true },
-      )
-    }
-    if (actions != null) {
-      actions()
+  val motion = KetchTheme.motion
+  AnimatedContent(
+    targetState = shell.searchOpen,
+    transitionSpec = { expressiveFadeScale(motion) },
+    label = "phone_top_bar_mode",
+  ) { searchOpen ->
+    if (searchOpen) {
+      Box {
+        SearchBar(shell)
+        // ⌘J reaches Activity while the search shows too.
+        ActivityPopover(
+          state = state,
+          expanded = shell.pulseBar.activityOpen,
+          onDismissRequest = { shell.pulseBar.activityOpen = false },
+        )
+      }
     } else {
-      FilledTonalIconButton(
-        onClick = { shell.focusSearch() },
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-          containerColor = colors.surface,
-          contentColor = colors.textPrimary,
-        ),
+      val spacing = KetchTheme.spacing
+      val colors = KetchTheme.colors
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s2),
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(BarHeight)
+          .padding(horizontal = spacing.s4),
       ) {
-        KetchIconImage(KetchIcon.Search, size = 20.dp, tint = colors.textPrimary)
+        Column(Modifier.weight(1f)) {
+          Text(
+            text = shell.destination.label.resolve(),
+            style = KetchTheme.typography.largeTitle,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          PulseSubtitle(
+            state = state,
+            onClick = { shell.pulseSheetOpen = true },
+          )
+        }
+        if (actions != null) {
+          actions()
+        } else {
+          ExpressiveTonalIconButton(
+            icon = KetchIcon.Search,
+            onClick = { shell.focusSearch() },
+          )
+        }
+        Overflow(shell, showsBottomBar, menu)
       }
     }
-    Overflow(shell, showsBottomBar, menu)
   }
 }
 
@@ -312,15 +318,10 @@ private fun Overflow(
   var open by remember { mutableStateOf(false) }
   val counts = pulse.counts
   Box {
-    FilledTonalIconButton(
+    ExpressiveTonalIconButton(
+      icon = KetchIcon.More,
       onClick = { open = true },
-      colors = IconButtonDefaults.filledTonalIconButtonColors(
-        containerColor = KetchTheme.colors.surface,
-        contentColor = KetchTheme.colors.textPrimary,
-      ),
-    ) {
-      KetchIconImage(KetchIcon.More, size = 20.dp, tint = KetchTheme.colors.textPrimary)
-    }
+    )
     KetchMenu(expanded = open, onDismissRequest = { open = false }) {
       if (menu != null) {
         menu()
@@ -521,15 +522,17 @@ internal fun searchSuggestion(query: String, discover: Boolean): SearchSuggestio
 private fun SuggestionRow(icon: KetchIcon, text: String, detail: String?, onClick: () -> Unit) {
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
+  val interactions = remember { MutableInteractionSource() }
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s3),
     modifier = Modifier
       .fillMaxWidth()
       .padding(horizontal = spacing.s3, vertical = spacing.s1)
+      .expressivePressScale(interactions, pressedScale = 0.98f)
       .clip(KetchTheme.shapes.md)
       .background(colors.accentSoft)
-      .ketchClickable(remember { MutableInteractionSource() }, onClick = onClick)
+      .ketchClickable(interactions, onClick = onClick)
       .heightIn(min = KetchTheme.density.menuItem)
       .padding(horizontal = spacing.s3),
   ) {
