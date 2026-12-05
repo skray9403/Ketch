@@ -166,7 +166,8 @@ private fun ShellContent(appState: AppState, openSettingsRequests: Flow<Unit>) {
     }
   }
 
-  val destinations = AppDestination.visible(appState.aiSettings.offered)
+  val destinations = AppDestination.visible(discoverOffered = false)
+    .filterNot { it == AppDestination.Discover || it == AppDestination.Devices }
   val windowInfo = LocalWindowInfo.current
   val windowWidth = with(LocalDensity.current) { windowInfo.containerSize.width.toDp() }
   val layout = KetchLayout.of(windowWidth, appState.appSettings.ui.sidebarCollapsed)
@@ -544,22 +545,12 @@ private fun PhoneMainShell(
   PhoneScaffold(
     chrome = shell.chrome,
     topBar = {
-      // Discover's own buttons take the place of search there.
-      val discover = shell.destination == AppDestination.Discover
-      PhoneTopBar(
-        shell = shell,
-        showsBottomBar = showsBottomBar,
-        actions = if (discover) {
-          { DiscoverTopBarActions(appState, shell.discover) }
-        } else {
-          null
-        },
-        menu = if (discover) {
-          { discoverMenu(appState) }
-        } else {
-          null
-        },
-      )
+      if (shell.destination != AppDestination.Browser) {
+        PhoneTopBar(
+          shell = shell,
+          showsBottomBar = showsBottomBar,
+        )
+      }
     },
     banners = { BannerHost(appState) },
     bottomBar = if (showsBottomBar) {

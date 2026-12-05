@@ -126,10 +126,15 @@ internal fun SettingsContent(
     ?: active
     ?: instances.firstOrNull()
   val categories = SettingsCategory.visible(
-    discoverSupported = aiSettings.supported,
+    discoverSupported = false,
     device = device,
-    serverSupported = state.instanceManager.isLocalServerSupported,
-  )
+    serverSupported = false,
+  ).filterNot {
+    it == SettingsCategory.Discover ||
+      it == SettingsCategory.Integration ||
+      it == SettingsCategory.Sharing ||
+      it == SettingsCategory.About
+  }
   val controller = device?.let(state::settingsFor)
   LaunchedEffect(controller) {
     controller?.loadDownload()

@@ -209,10 +209,9 @@ internal fun PhoneTopBar(
     modifier = Modifier
       .fillMaxWidth()
       .height(BarHeight)
-      .padding(start = spacing.s3, end = spacing.s1),
+      .padding(start = spacing.s4, end = spacing.s1),
   ) {
-    DeviceButton(shell)
-    Column(Modifier.weight(1f).padding(start = spacing.s1)) {
+    Column(Modifier.weight(1f)) {
       Text(
         text = shell.destination.label.resolve(),
         style = KetchTheme.typography.pageTitle,
@@ -353,13 +352,7 @@ private fun Overflow(
         icon = KetchCommands.Activity.icon,
         caption = if (unread > 0) Res.plurals.shell_activity_unread.text(unread) else null,
       )
-      if (!showsBottomBar && AppDestination.Devices in shell.destinations) {
-        item(
-          label = AppDestination.Devices.label,
-          onClick = { shell.show(AppDestination.Devices) },
-          icon = AppDestination.Devices.icon,
-        )
-      }
+
       item(
         label = Res.string.shell_settings.text(),
         onClick = { state.openSettings() },

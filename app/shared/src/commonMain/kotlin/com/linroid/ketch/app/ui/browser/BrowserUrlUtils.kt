@@ -7,9 +7,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Minimum size threshold (50 MiB) used when "Only capture > 50 MB" mode is active. */
+internal const val AUTO_REDIRECT_MIN_BYTES: Long = 50L * 1024L * 1024L
+
 /**
  * A downloadable link intercepted by the in-app browser, including any session cookies,
- * referrer, and user-agent needed by the HTTP download engine (ADM or Ktor).
+ * referrer, and user-agent needed by the HTTP download engine.
  */
 data class BrowserDownloadCapture(
   val url: String,
@@ -19,6 +22,13 @@ data class BrowserDownloadCapture(
   val headers: Map<String, String> = emptyMap(),
 )
 
+/** A single tab in the Chrome-style multi-tab browser. */
+internal data class BrowserTab(
+  val id: Int,
+  val url: String = "",
+  val title: String = "",
+)
+
 /** One-shot navigation command dispatched from [BrowserController] to the platform WebView. */
 internal sealed interface BrowserCommand {
   data class Load(val url: String) : BrowserCommand
@@ -26,20 +36,37 @@ internal sealed interface BrowserCommand {
   data object Forward : BrowserCommand
   data object Reload : BrowserCommand
   data object Stop : BrowserCommand
+  data class SetDesktopMode(val enabled: Boolean) : BrowserCommand
 }
 
 /**
- * Lightweight state holder for the in-app browser. Holds only plain state and a monotonic
- * command counter so platform WebView instances never leak into common Compose code.
+ * Lightweight state holder for the Chrome-style in-app browser. Holds multi-tab state,
+ * desktop-site preference, optional 50 MB interception threshold, and a monotonic command
+ * counter so platform WebView instances never leak into common Compose code.
  */
 @Stable
 internal class BrowserController(initialUrl: String = "") {
+  private var nextTabId: Int = 2
+
+  var tabs: List<BrowserTab> by mutableStateOf(listOf(BrowserTab(id = 1, url = initialUrl)))
+    private set
+  var activeTabId: Int by mutableIntStateOf(1)
+    private set
+
   var currentUrl: String by mutableStateOf(initialUrl)
   var pageTitle: String by mutableStateOf("")
   var isLoading: Boolean by mutableStateOf(false)
   var progress: Float by mutableFloatStateOf(0f)
   var canGoBack: Boolean by mutableStateOf(false)
   var canGoForward: Boolean by mutableStateOf(false)
+  var desktopMode: Boolean by mutableStateOf(false)
+    private set
+  var onlyLargeDownloads: Boolean by mutableStateOf(false)
+    private set
+
+  /** Active minimum byte size for automatic download interception (`0L` captures all). */
+  val minInterceptBytes: Long
+    get() = if (onlyLargeDownloads) AUTO_REDIRECT_MIN_BYTES else 0L
 
   var pendingCommand: BrowserCommand? by mutableStateOf(null)
     private set
@@ -50,7 +77,19 @@ internal class BrowserController(initialUrl: String = "") {
     val normalized = normalizeBrowserInput(rawInput)
     if (normalized.isEmpty()) return
     currentUrl = normalized
+    updateActiveTab(url = normalized, title = pageTitle)
     dispatch(BrowserCommand.Load(normalized))
+  }
+
+  fun goHome() {
+    currentUrl = ""
+    pageTitle = ""
+    isLoading = false
+    progress = 0f
+    canGoBack = false
+    canGoForward = false
+    updateActiveTab(url = "", title = "")
+    dispatch(BrowserCommand.Stop)
   }
 
   fun goBack() {
@@ -69,9 +108,91 @@ internal class BrowserController(initialUrl: String = "") {
     dispatch(BrowserCommand.Stop)
   }
 
+  fun toggleDesktopMode() {
+    desktopMode = !desktopMode
+    dispatch(BrowserCommand.SetDesktopMode(desktopMode))
+  }
+
+  fun toggleOnlyLargeDownloads() {
+    onlyLargeDownloads = !onlyLargeDownloads
+  }
+
+  fun newTab(initialUrl: String = "") {
+    val normalized = if (initialUrl.isBlank()) "" else normalizeBrowserInput(initialUrl)
+    val tab = BrowserTab(id = nextTabId++, url = normalized)
+    tabs = tabs + tab
+    selectTab(tab.id)
+  }
+
+  fun selectTab(tabId: Int) {
+    val tab = tabs.firstOrNull { it.id == tabId } ?: return
+    activeTabId = tab.id
+    currentUrl = tab.url
+    pageTitle = tab.title
+    isLoading = false
+    progress = 0f
+    canGoBack = false
+    canGoForward = false
+    if (tab.url.isNotEmpty()) {
+      dispatch(BrowserCommand.Load(tab.url))
+    } else {
+      dispatch(BrowserCommand.Stop)
+    }
+  }
+
+  fun closeTab(tabId: Int) {
+    if (tabs.size <= 1) {
+      goHome()
+      return
+    }
+    val idx = tabs.indexOfFirst { it.id == tabId }
+    if (idx < 0) return
+    val remaining = tabs.filterNot { it.id == tabId }
+    tabs = remaining
+    if (activeTabId == tabId) {
+      val fallback = remaining[idx.coerceAtMost(remaining.lastIndex)]
+      selectTab(fallback.id)
+    }
+  }
+
+  fun updateActiveTab(url: String = currentUrl, title: String = pageTitle) {
+    tabs = tabs.map { tab ->
+      if (tab.id == activeTabId) tab.copy(url = url, title = title) else tab
+    }
+  }
+
   private fun dispatch(command: BrowserCommand) {
     pendingCommand = command
     commandSequence++
+  }
+}
+
+/**
+ * Returns true when a browser download of [contentLength] bytes should be routed into Ketch
+ * given [minInterceptBytes]. Unknown lengths (`<= 0`) are always captured so file hosts that
+ * omit `Content-Length` still route into Ketch.
+ */
+internal fun shouldInterceptDownload(contentLength: Long, minInterceptBytes: Long): Boolean {
+  if (minInterceptBytes <= 0L) return true
+  if (contentLength <= 0L) return true
+  return contentLength >= minInterceptBytes
+}
+
+/**
+ * Formats [url] the way Chrome displays it in an unfocused omnibar: strips `https://`, `http://`,
+ * `www.`, and a bare trailing slash while keeping meaningful paths visible.
+ */
+internal fun displayHostOrUrl(url: String): String {
+  val trimmed = url.trim()
+  if (trimmed.isEmpty()) return ""
+  val noScheme = trimmed
+    .removePrefix("https://")
+    .removePrefix("http://")
+    .removePrefix("www.")
+  return if (noScheme.count { it == '/' } == 1 && noScheme.endsWith('/')) {
+    noScheme.dropLast(1)
+  } else {
+    noScheme
   }
 }
 

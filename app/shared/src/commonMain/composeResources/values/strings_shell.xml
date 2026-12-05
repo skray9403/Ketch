@@ -17,6 +17,16 @@
   <string name="browser_open_external">Open in browser</string>
   <string name="browser_empty_title">Lightweight browser</string>
   <string name="browser_empty_body">Browse download pages, sign in to file hosts, and tap any file link to capture it with cookies into Ketch.</string>
+  <string name="browser_home">Home</string>
+  <string name="browser_tabs">Switch tabs</string>
+  <string name="browser_new_tab">New tab</string>
+  <string name="browser_close_tab">Close tab</string>
+  <string name="browser_desktop_site">Desktop site</string>
+  <string name="browser_intercept_50mb_only">Only capture &gt; 50 MB</string>
+  <string name="browser_menu">More options</string>
+  <string name="browser_ntp_search_hint">Search or type URL</string>
+  <string name="browser_tab_untitled">New tab</string>
+  <string name="browser_clear_url">Clear address</string>
   <string name="shell_destination_discover">Discover</string>
   <string name="shell_destination_connections">Connections</string>
   <string name="shell_destination_devices">Devices</string>

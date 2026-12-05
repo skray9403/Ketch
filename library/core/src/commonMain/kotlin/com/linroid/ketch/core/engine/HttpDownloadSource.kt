@@ -241,15 +241,23 @@ internal class HttpDownloadSource(
     }
 
     if (state.lastModified != null &&
+      serverInfo.lastModified != null &&
       serverInfo.lastModified != state.lastModified
     ) {
-      log.w {
-        "Last-Modified mismatch for taskId=${context.taskId} - file has changed on server: " +
-          "saved=${state.lastModified}, server=${serverInfo.lastModified}"
+      val serverLength = serverInfo.contentLength
+      if (serverLength != null && serverLength > 0 && serverLength != state.totalBytes) {
+        log.w {
+          "Last-Modified and Content-Length mismatch for taskId=${context.taskId} - file has changed on server: " +
+            "saved=${state.lastModified} (${state.totalBytes}B), server=${serverInfo.lastModified} (${serverInfo.contentLength}B)"
+        }
+        throw KetchError.FileChanged(
+          "Last-Modified mismatch - file has changed on server",
+        )
+      } else {
+        log.w {
+          "Last-Modified shifted on server for taskId=${context.taskId} but Content-Length matches (${state.totalBytes}B); continuing resume"
+        }
       }
-      throw KetchError.FileChanged(
-        "Last-Modified mismatch - file has changed on server",
-      )
     }
 
     var segments = context.segments.value

@@ -3,21 +3,46 @@ package com.linroid.ketch.app.ui.browser
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,18 +52,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.linroid.ketch.app.components.KetchButton
-import com.linroid.ketch.app.components.KetchButtonSize
-import com.linroid.ketch.app.components.KetchButtonVariant
-import com.linroid.ketch.app.components.KetchIconButton
-import com.linroid.ketch.app.components.KetchTextField
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.state.AppState
@@ -46,30 +75,44 @@ import com.linroid.ketch.app.state.IntakeRequest
 import com.linroid.ketch.app.state.IntakeSeed
 import com.linroid.ketch.app.theme.KetchTheme
 import ketch.app.shared.generated.resources.Res
-import ketch.app.shared.generated.resources.browser_address_placeholder
-import ketch.app.shared.generated.resources.browser_back
+import ketch.app.shared.generated.resources.browser_clear_url
+import ketch.app.shared.generated.resources.browser_close_tab
+import ketch.app.shared.generated.resources.browser_desktop_site
 import ketch.app.shared.generated.resources.browser_download_url
-import ketch.app.shared.generated.resources.browser_empty_body
-import ketch.app.shared.generated.resources.browser_empty_title
 import ketch.app.shared.generated.resources.browser_forward
+import ketch.app.shared.generated.resources.browser_home
+import ketch.app.shared.generated.resources.browser_intercept_50mb_only
+import ketch.app.shared.generated.resources.browser_menu
+import ketch.app.shared.generated.resources.browser_new_tab
+import ketch.app.shared.generated.resources.browser_ntp_search_hint
+import ketch.app.shared.generated.resources.browser_open_external
 import ketch.app.shared.generated.resources.browser_reload
 import ketch.app.shared.generated.resources.browser_stop
+import ketch.app.shared.generated.resources.browser_tab_untitled
+import ketch.app.shared.generated.resources.browser_tabs
 import org.jetbrains.compose.resources.stringResource
 
-private data class QuickSite(val label: String, val url: String)
+private data class ChromeShortcut(val label: String, val badge: String, val url: String)
 
-private val QUICK_SITES = listOf(
-  QuickSite("DuckDuckGo", "https://duckduckgo.com"),
-  QuickSite("GitHub", "https://github.com"),
-  QuickSite("F-Droid", "https://f-droid.org"),
-  QuickSite("Archive.org", "https://archive.org"),
+private val CHROME_SHORTCUTS = listOf(
+  ChromeShortcut("Google", "G", "https://www.google.com"),
+  ChromeShortcut("DuckDuckGo", "D", "https://duckduckgo.com"),
+  ChromeShortcut("GitHub", "GH", "https://github.com"),
+  ChromeShortcut("F-Droid", "FD", "https://f-droid.org"),
+  ChromeShortcut("Archive", "IA", "https://archive.org"),
+  ChromeShortcut("APKMirror", "AM", "https://www.apkmirror.com"),
+  ChromeShortcut("MediaFire", "MF", "https://www.mediafire.com"),
+  ChromeShortcut("Mega", "M", "https://mega.nz"),
 )
 
 /**
- * Lightweight built-in browser for navigating download pages, signing in to file hosts, and
- * handing captured links (with cookies and referrer) straight into Ketch's download intake.
+ * Built-in browser modeled 1:1 on Google Chrome for Android using off-the-shelf Material 3
+ * components: Home button, pill omnibar with lock/search indicator, square `[N]` tab switcher
+ * badge with a bottom-sheet tab manager, Chrome 3-dot overflow menu (with 4-icon header row,
+ * New Tab, Desktop Site, and > 50 MB capture toggle), straight thin loading bar, and Chrome
+ * New Tab Page with centered pill search and circular site shortcuts.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun BrowserScreen(
   appState: AppState,
@@ -78,18 +121,25 @@ internal fun BrowserScreen(
   var savedUrl by rememberSaveable { mutableStateOf("") }
   val controller = remember { BrowserController(savedUrl) }
   var addressInput by rememberSaveable { mutableStateOf(savedUrl) }
+  var omnibarFocused by remember { mutableStateOf(false) }
+  var tabSwitcherOpen by remember { mutableStateOf(false) }
+  var menuOpen by remember { mutableStateOf(false) }
+
+  val focusManager = LocalFocusManager.current
+  val uriHandler = LocalUriHandler.current
 
   LaunchedEffect(controller.currentUrl) {
-    if (controller.currentUrl.isNotEmpty()) {
-      savedUrl = controller.currentUrl
+    savedUrl = controller.currentUrl
+    if (!omnibarFocused) {
       addressInput = controller.currentUrl
     }
   }
 
-  val submitAddress = {
-    val target = normalizeBrowserInput(addressInput)
+  val submitAddress: (String) -> Unit = { raw ->
+    val target = normalizeBrowserInput(raw)
     if (target.isNotEmpty()) {
       addressInput = target
+      focusManager.clearFocus()
       controller.loadUrl(target)
     }
   }
@@ -119,146 +169,606 @@ internal fun BrowserScreen(
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   val typography = KetchTheme.typography
+  val shapes = KetchTheme.shapes
   val motion = KetchTheme.motion
 
   Column(modifier.fillMaxSize().background(colors.canvas)) {
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = spacing.s3, vertical = spacing.s2)
-        .background(colors.surface, KetchTheme.shapes.card)
-        .padding(horizontal = spacing.s2, vertical = spacing.s2),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s1),
+    // Chrome Android 1:1 Top Toolbar
+    Surface(
+      color = colors.surface,
+      contentColor = colors.textPrimary,
+      modifier = Modifier.fillMaxWidth(),
     ) {
-      KetchIconButton(
-        icon = KetchIcon.ChevronLeft,
-        contentDescription = stringResource(Res.string.browser_back),
-        enabled = controller.canGoBack,
-        onClick = { controller.goBack() },
-      )
-      KetchIconButton(
-        icon = KetchIcon.Chevron,
-        contentDescription = stringResource(Res.string.browser_forward),
-        enabled = controller.canGoForward,
-        onClick = { controller.goForward() },
-      )
-      KetchTextField(
-        value = addressInput,
-        onValueChange = { addressInput = it },
-        placeholder = stringResource(Res.string.browser_address_placeholder),
-        mono = true,
-        clearable = true,
-        keyboardOptions = KeyboardOptions(
-          keyboardType = KeyboardType.Uri,
-          imeAction = ImeAction.Go,
-        ),
-        keyboardActions = KeyboardActions(onGo = { submitAddress() }),
-        modifier = Modifier.weight(1f),
-      )
-      KetchIconButton(
-        icon = if (controller.isLoading) KetchIcon.Close else KetchIcon.Retry,
-        contentDescription = stringResource(
-          if (controller.isLoading) Res.string.browser_stop else Res.string.browser_reload,
-        ),
-        enabled = controller.currentUrl.isNotEmpty(),
-        onClick = { if (controller.isLoading) controller.stop() else controller.reload() },
-      )
-      KetchIconButton(
-        icon = KetchIcon.Active,
-        contentDescription = stringResource(Res.string.browser_download_url),
-        enabled = addressInput.isNotBlank(),
-        onClick = {
-          val url = normalizeBrowserInput(addressInput)
-          if (url.isNotEmpty()) {
-            openCapture(
-              BrowserDownloadCapture(
-                url = url,
-                fileName = guessDownloadFileName(url),
-              ),
-            )
-          }
-        },
-      )
-    }
-
-    AnimatedVisibility(
-      visible = controller.isLoading,
-      enter = fadeIn(motion.expressiveEffects),
-      exit = fadeOut(motion.expressiveFastEffects),
-    ) {
-      Box(
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = spacing.s4)
-          .height(3.dp)
-          .background(colors.surfaceSunken, KetchTheme.shapes.progressBar),
-      ) {
-        Box(
-          Modifier
-            .fillMaxWidth(controller.progress.coerceIn(0.08f, 1f))
-            .height(3.dp)
-            .background(colors.accent, KetchTheme.shapes.progressBar),
-        )
-      }
-    }
-
-
-    if (controller.currentUrl.isEmpty()) {
-      Column(
+      Row(
         modifier = Modifier
-          .fillMaxSize()
-          .padding(spacing.s6),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.s4, Alignment.CenterVertically),
+          .fillMaxWidth()
+          .height(56.dp)
+          .padding(horizontal = spacing.s1),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Box(
-          modifier = Modifier
-            .background(colors.accentSoft, KetchTheme.shapes.lg)
-            .padding(spacing.s4),
+        // 1. Chrome Home button
+        IconButton(
+          onClick = {
+            focusManager.clearFocus()
+            addressInput = ""
+            controller.goHome()
+          },
         ) {
           KetchIconImage(
-            icon = KetchIcon.Globe,
-            size = 28.dp,
-            tint = colors.accentText,
+            icon = KetchIcon.Home,
+            size = 20.dp,
+            tint = colors.textSecondary,
           )
         }
-        Text(
-          text = stringResource(Res.string.browser_empty_title),
-          style = typography.titleM,
-          color = colors.textPrimary,
-          textAlign = TextAlign.Center,
-        )
-        Text(
-          text = stringResource(Res.string.browser_empty_body),
-          style = typography.bodyS,
-          color = colors.textSecondary,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.widthIn(max = 360.dp),
-        )
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(spacing.s2, Alignment.CenterHorizontally),
-          verticalArrangement = Arrangement.spacedBy(spacing.s2),
+
+        // 2. Chrome Rounded Pill Omnibar
+        Surface(
+          color = colors.surfaceSunken,
+          shape = shapes.full,
+          modifier = Modifier
+            .weight(1f)
+            .height(40.dp),
         ) {
-          for (site in QUICK_SITES) {
-            KetchButton(
-              text = site.label,
-              variant = KetchButtonVariant.Tonal,
-              size = KetchButtonSize.Small,
+          Row(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(start = spacing.s3, end = spacing.s2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.s2),
+          ) {
+            val leadingIcon = when {
+              omnibarFocused || controller.currentUrl.isEmpty() -> KetchIcon.Search
+              controller.currentUrl.startsWith("https://", ignoreCase = true) -> KetchIcon.Lock
+              else -> KetchIcon.Globe
+            }
+            KetchIconImage(
+              icon = leadingIcon,
+              size = 16.dp,
+              tint = if (leadingIcon == KetchIcon.Lock) colors.textSecondary else colors.textTertiary,
+            )
+
+            Box(
+              modifier = Modifier.weight(1f),
+              contentAlignment = Alignment.CenterStart,
+            ) {
+              val shownValue = if (omnibarFocused) {
+                addressInput
+              } else {
+                displayHostOrUrl(controller.currentUrl)
+              }
+              BasicTextField(
+                value = shownValue,
+                onValueChange = { addressInput = it },
+                singleLine = true,
+                textStyle = typography.body.copy(color = colors.textPrimary),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(
+                  keyboardType = KeyboardType.Uri,
+                  imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { submitAddress(addressInput) }),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .onFocusChanged { state ->
+                    if (state.isFocused && !omnibarFocused) {
+                      addressInput = controller.currentUrl
+                    }
+                    omnibarFocused = state.isFocused
+                  },
+                decorationBox = { innerTextField ->
+                  if (shownValue.isEmpty()) {
+                    Text(
+                      text = stringResource(Res.string.browser_ntp_search_hint),
+                      style = typography.body,
+                      color = colors.textTertiary,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                  innerTextField()
+                },
+              )
+            }
+
+            if (omnibarFocused && addressInput.isNotEmpty()) {
+              IconButton(
+                onClick = { addressInput = "" },
+                modifier = Modifier.size(32.dp),
+              ) {
+                KetchIconImage(
+                  icon = KetchIcon.Close,
+                  size = 16.dp,
+                  tint = colors.textSecondary,
+                )
+              }
+            } else if (controller.currentUrl.isNotEmpty()) {
+              IconButton(
+                onClick = {
+                  openCapture(
+                    BrowserDownloadCapture(
+                      url = controller.currentUrl,
+                      fileName = guessDownloadFileName(controller.currentUrl),
+                    ),
+                  )
+                },
+                modifier = Modifier.size(32.dp),
+              ) {
+                KetchIconImage(
+                  icon = KetchIcon.Active,
+                  size = 17.dp,
+                  tint = colors.accent,
+                )
+              }
+            }
+          }
+        }
+
+        // 3. Chrome Square [N] Tab Switcher Badge
+        val tabsDesc = stringResource(Res.string.browser_tabs)
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier
+            .size(44.dp)
+            .clip(shapes.full)
+            .semantics { contentDescription = tabsDesc }
+            .clickable(role = Role.Button) { tabSwitcherOpen = true },
+        ) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(22.dp)
+              .border(1.8.dp, colors.textSecondary, shapes.xs),
+          ) {
+            Text(
+              text = if (controller.tabs.size > 99) ":D" else controller.tabs.size.toString(),
+              style = typography.numeralS,
+              color = colors.textPrimary,
+              maxLines = 1,
+            )
+          }
+        }
+
+        // 4. Chrome 3-Dot Overflow Menu
+        Box {
+          val menuDesc = stringResource(Res.string.browser_menu)
+          IconButton(onClick = { menuOpen = true }) {
+            KetchIconImage(
+              icon = KetchIcon.More,
+              size = 20.dp,
+              tint = colors.textSecondary,
+            )
+          }
+          DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            containerColor = colors.surface,
+          ) {
+            // Chrome's iconic 4-icon header row: Forward, Send to Ketch, Open External, Reload/Stop
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.s2, vertical = spacing.s1),
+              horizontalArrangement = Arrangement.SpaceEvenly,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              IconButton(
+                enabled = controller.canGoForward,
+                onClick = {
+                  menuOpen = false
+                  controller.goForward()
+                },
+              ) {
+                KetchIconImage(
+                  icon = KetchIcon.Chevron,
+                  size = 20.dp,
+                  tint = if (controller.canGoForward) colors.textPrimary else colors.textTertiary,
+                )
+              }
+              IconButton(
+                enabled = controller.currentUrl.isNotEmpty(),
+                onClick = {
+                  menuOpen = false
+                  if (controller.currentUrl.isNotEmpty()) {
+                    openCapture(
+                      BrowserDownloadCapture(
+                        url = controller.currentUrl,
+                        fileName = guessDownloadFileName(controller.currentUrl),
+                      ),
+                    )
+                  }
+                },
+              ) {
+                KetchIconImage(
+                  icon = KetchIcon.Active,
+                  size = 20.dp,
+                  tint = if (controller.currentUrl.isNotEmpty()) colors.accent else colors.textTertiary,
+                )
+              }
+              IconButton(
+                enabled = controller.currentUrl.isNotEmpty(),
+                onClick = {
+                  menuOpen = false
+                  if (controller.currentUrl.isNotEmpty()) {
+                    runCatching { uriHandler.openUri(controller.currentUrl) }
+                  }
+                },
+              ) {
+                KetchIconImage(
+                  icon = KetchIcon.Open,
+                  size = 20.dp,
+                  tint = if (controller.currentUrl.isNotEmpty()) colors.textPrimary else colors.textTertiary,
+                )
+              }
+              IconButton(
+                enabled = controller.currentUrl.isNotEmpty(),
+                onClick = {
+                  menuOpen = false
+                  if (controller.isLoading) controller.stop() else controller.reload()
+                },
+              ) {
+                KetchIconImage(
+                  icon = if (controller.isLoading) KetchIcon.Close else KetchIcon.Retry,
+                  size = 20.dp,
+                  tint = if (controller.currentUrl.isNotEmpty()) colors.textPrimary else colors.textTertiary,
+                )
+              }
+            }
+
+            HorizontalDivider(color = colors.hairline)
+
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = stringResource(Res.string.browser_new_tab),
+                  style = typography.body,
+                  color = colors.textPrimary,
+                )
+              },
+              leadingIcon = {
+                KetchIconImage(KetchIcon.Plus, size = 18.dp, tint = colors.textSecondary)
+              },
               onClick = {
-                addressInput = site.url
-                controller.loadUrl(site.url)
+                menuOpen = false
+                addressInput = ""
+                controller.newTab()
+              },
+            )
+
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = stringResource(Res.string.browser_desktop_site),
+                  style = typography.body,
+                  color = colors.textPrimary,
+                )
+              },
+              leadingIcon = {
+                KetchIconImage(KetchIcon.Desktop, size = 18.dp, tint = colors.textSecondary)
+              },
+              trailingIcon = {
+                Checkbox(
+                  checked = controller.desktopMode,
+                  onCheckedChange = null,
+                  colors = CheckboxDefaults.colors(
+                    checkedColor = colors.accent,
+                    uncheckedColor = colors.borderStrong,
+                    checkmarkColor = colors.onAccent,
+                  ),
+                )
+              },
+              onClick = {
+                menuOpen = false
+                controller.toggleDesktopMode()
+              },
+            )
+
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = stringResource(Res.string.browser_intercept_50mb_only),
+                  style = typography.body,
+                  color = colors.textPrimary,
+                )
+              },
+              leadingIcon = {
+                KetchIconImage(KetchIcon.Filter, size = 18.dp, tint = colors.textSecondary)
+              },
+              trailingIcon = {
+                Checkbox(
+                  checked = controller.onlyLargeDownloads,
+                  onCheckedChange = null,
+                  colors = CheckboxDefaults.colors(
+                    checkedColor = colors.accent,
+                    uncheckedColor = colors.borderStrong,
+                    checkmarkColor = colors.onAccent,
+                  ),
+                )
+              },
+              onClick = {
+                menuOpen = false
+                controller.toggleOnlyLargeDownloads()
               },
             )
           }
         }
       }
+    }
+
+    // Thin straight M3 LinearProgressIndicator (never squiggly)
+    AnimatedVisibility(
+      visible = controller.isLoading,
+      enter = fadeIn(motion.expressiveEffects),
+      exit = fadeOut(motion.expressiveFastEffects),
+    ) {
+      LinearProgressIndicator(
+        progress = { controller.progress.coerceIn(0.05f, 1f) },
+        color = colors.accent,
+        trackColor = colors.surfaceSunken,
+        drawStopIndicator = {},
+        modifier = Modifier.fillMaxWidth().height(2.5.dp),
+      )
+    }
+
+    if (controller.currentUrl.isEmpty()) {
+      ChromeNewTabPage(
+        onSubmit = submitAddress,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+      )
     } else {
       PlatformWebView(
         controller = controller,
         onDownloadCaptured = openCapture,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
       )
+    }
+  }
+
+  // Material 3 ModalBottomSheet Tab Switcher
+  if (tabSwitcherOpen) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+      onDismissRequest = { tabSwitcherOpen = false },
+      sheetState = sheetState,
+      containerColor = colors.canvas,
+      contentColor = colors.textPrimary,
+      shape = shapes.dialog,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = spacing.s4)
+          .padding(bottom = spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(spacing.s3),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = "${controller.tabs.size} ${if (controller.tabs.size == 1) "tab" else "tabs"}",
+            style = typography.titleM,
+            color = colors.textPrimary,
+          )
+          FilledTonalButton(
+            onClick = {
+              tabSwitcherOpen = false
+              addressInput = ""
+              controller.newTab()
+            },
+          ) {
+            KetchIconImage(KetchIcon.Plus, size = 18.dp, tint = colors.accentText)
+            Spacer(Modifier.width(spacing.s2))
+            Text(
+              text = stringResource(Res.string.browser_new_tab),
+              style = typography.label,
+              color = colors.accentText,
+            )
+          }
+        }
+
+        LazyColumn(
+          verticalArrangement = Arrangement.spacedBy(spacing.s2),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          items(controller.tabs, key = { it.id }) { tab ->
+            val isActive = tab.id == controller.activeTabId
+            val title = tab.title.ifBlank {
+              if (tab.url.isNotBlank()) displayHostOrUrl(tab.url)
+              else stringResource(Res.string.browser_tab_untitled)
+            }
+            Card(
+              onClick = {
+                tabSwitcherOpen = false
+                controller.selectTab(tab.id)
+                addressInput = tab.url
+              },
+              shape = shapes.card,
+              colors = CardDefaults.cardColors(
+                containerColor = if (isActive) colors.accentSoft else colors.surface,
+              ),
+              border = if (isActive) BorderStroke(1.5.dp, colors.accent) else null,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(start = spacing.s4, end = spacing.s2, top = spacing.s3, bottom = spacing.s3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+              ) {
+                KetchIconImage(
+                  icon = if (tab.url.isBlank()) KetchIcon.Home else KetchIcon.Globe,
+                  size = 18.dp,
+                  tint = if (isActive) colors.accentText else colors.textSecondary,
+                )
+                Column(Modifier.weight(1f)) {
+                  Text(
+                    text = title,
+                    style = typography.label,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  if (tab.url.isNotBlank()) {
+                    Text(
+                      text = displayHostOrUrl(tab.url),
+                      style = typography.caption,
+                      color = colors.textSecondary,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+                IconButton(
+                  onClick = {
+                    controller.closeTab(tab.id)
+                    addressInput = controller.currentUrl
+                  },
+                ) {
+                  KetchIconImage(
+                    icon = KetchIcon.Close,
+                    size = 18.dp,
+                    tint = colors.textSecondary,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChromeNewTabPage(
+  onSubmit: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = KetchTheme.colors
+  val spacing = KetchTheme.spacing
+  val typography = KetchTheme.typography
+  val shapes = KetchTheme.shapes
+  var ntpQuery by rememberSaveable { mutableStateOf("") }
+
+  Column(
+    modifier = modifier
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = spacing.s5, vertical = spacing.s8),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(spacing.s6),
+  ) {
+    Spacer(Modifier.height(spacing.s4))
+
+    // Minimal Chrome-style wordmark
+    Text(
+      text = "Ketch",
+      style = typography.largeTitle,
+      color = colors.textPrimary,
+      textAlign = TextAlign.Center,
+    )
+
+    // Large Chrome NTP pill search bar
+    Surface(
+      color = colors.surfaceSunken,
+      shape = shapes.full,
+      modifier = Modifier
+        .widthIn(max = 480.dp)
+        .fillMaxWidth()
+        .height(52.dp),
+    ) {
+      Row(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(horizontal = spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+      ) {
+        KetchIconImage(
+          icon = KetchIcon.Search,
+          size = 20.dp,
+          tint = colors.textSecondary,
+        )
+        Box(
+          modifier = Modifier.weight(1f),
+          contentAlignment = Alignment.CenterStart,
+        ) {
+          BasicTextField(
+            value = ntpQuery,
+            onValueChange = { ntpQuery = it },
+            singleLine = true,
+            textStyle = typography.body.copy(color = colors.textPrimary),
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(
+              keyboardType = KeyboardType.Uri,
+              imeAction = ImeAction.Search,
+            ),
+            keyboardActions = KeyboardActions(
+              onSearch = {
+                if (ntpQuery.isNotBlank()) {
+                  onSubmit(ntpQuery)
+                  ntpQuery = ""
+                }
+              },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = { innerTextField ->
+              if (ntpQuery.isEmpty()) {
+                Text(
+                  text = stringResource(Res.string.browser_ntp_search_hint),
+                  style = typography.body,
+                  color = colors.textTertiary,
+                )
+              }
+              innerTextField()
+            },
+          )
+        }
+      }
+    }
+
+    // Chrome-style 4-column circular quick-site shortcuts
+    FlowRow(
+      maxItemsInEachRow = 4,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s4, Alignment.CenterHorizontally),
+      verticalArrangement = Arrangement.spacedBy(spacing.s5),
+      modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+    ) {
+      for (site in CHROME_SHORTCUTS) {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(spacing.s2),
+          modifier = Modifier
+            .width(72.dp)
+            .clip(shapes.md)
+            .clickable(role = Role.Button) { onSubmit(site.url) }
+            .padding(vertical = spacing.s1),
+        ) {
+          Surface(
+            color = colors.surfaceSunken,
+            shape = shapes.full,
+            modifier = Modifier.size(48.dp),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Text(
+                text = site.badge,
+                style = typography.label,
+                color = colors.accentText,
+              )
+            }
+          }
+          Text(
+            text = site.label,
+            style = typography.caption,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+          )
+        }
+      }
     }
   }
 }

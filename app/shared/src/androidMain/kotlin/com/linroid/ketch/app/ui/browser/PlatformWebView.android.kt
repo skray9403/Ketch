@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
+private const val DESKTOP_CHROME_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal actual fun PlatformWebView(
@@ -26,11 +29,15 @@ internal actual fun PlatformWebView(
 ) {
   val latestOnCapture by rememberUpdatedState(onDownloadCaptured)
   var lastHandledSeq by remember(controller) { mutableIntStateOf(controller.commandSequence) }
+  var defaultUserAgent by remember { mutableIntStateOf(0) }
+  val mobileUaHolder = remember { arrayOf<String?>(null) }
 
   AndroidView(
     modifier = modifier,
     factory = { context ->
       WebView(context).apply {
+        mobileUaHolder[0] = settings.userAgentString
+        defaultUserAgent++
         settings.apply {
           javaScriptEnabled = true
           domStorageEnabled = true
@@ -43,6 +50,9 @@ internal actual fun PlatformWebView(
           mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
           mediaPlaybackRequiresUserGesture = true
           setGeolocationEnabled(false)
+          if (controller.desktopMode) {
+            userAgentString = DESKTOP_CHROME_UA
+          }
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -70,14 +80,20 @@ internal actual fun PlatformWebView(
           }
 
           override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-            if (!url.isNullOrBlank()) controller.currentUrl = url
+            if (!url.isNullOrBlank()) {
+              controller.currentUrl = url
+              controller.updateActiveTab(url = url)
+            }
             controller.isLoading = true
             controller.canGoBack = view?.canGoBack() == true
             controller.canGoForward = view?.canGoForward() == true
           }
 
           override fun onPageFinished(view: WebView?, url: String?) {
-            if (!url.isNullOrBlank()) controller.currentUrl = url
+            if (!url.isNullOrBlank()) {
+              controller.currentUrl = url
+              controller.updateActiveTab(url = url)
+            }
             controller.isLoading = false
             controller.progress = 1f
             controller.canGoBack = view?.canGoBack() == true
@@ -92,21 +108,25 @@ internal actual fun PlatformWebView(
           }
 
           override fun onReceivedTitle(view: WebView?, title: String?) {
-            controller.pageTitle = title.orEmpty()
+            val resolved = title.orEmpty()
+            controller.pageTitle = resolved
+            controller.updateActiveTab(title = resolved)
           }
         }
 
         setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
-          latestOnCapture(
-            buildCapture(
-              url = url,
-              referer = this.url,
-              userAgent = userAgent ?: settings.userAgentString,
-              contentDisposition = contentDisposition,
-              mimeType = mimetype,
-              contentLength = contentLength,
-            ),
-          )
+          if (shouldInterceptDownload(contentLength, controller.minInterceptBytes)) {
+            latestOnCapture(
+              buildCapture(
+                url = url,
+                referer = this.url,
+                userAgent = userAgent ?: settings.userAgentString,
+                contentDisposition = contentDisposition,
+                mimeType = mimetype,
+                contentLength = contentLength,
+              ),
+            )
+          }
         }
 
         if (controller.currentUrl.isNotEmpty()) {
@@ -124,6 +144,18 @@ internal actual fun PlatformWebView(
           BrowserCommand.Forward -> if (webView.canGoForward()) webView.goForward()
           BrowserCommand.Reload -> webView.reload()
           BrowserCommand.Stop -> webView.stopLoading()
+          is BrowserCommand.SetDesktopMode -> {
+            webView.settings.userAgentString = if (cmd.enabled) {
+              DESKTOP_CHROME_UA
+            } else {
+              mobileUaHolder[0] ?: WebSettings.getDefaultUserAgent(webView.context)
+            }
+            webView.settings.useWideViewPort = true
+            webView.settings.loadWithOverviewMode = true
+            if (controller.currentUrl.isNotEmpty()) {
+              webView.reload()
+            }
+          }
           null -> Unit
         }
       }

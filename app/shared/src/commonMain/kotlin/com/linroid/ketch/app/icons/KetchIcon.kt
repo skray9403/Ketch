@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 enum class KetchIcon(internal val data: IconData) {
   // Generic
   Plus(IconData.strokes("M10 4v12", "M4 10h12")),
+  Home(IconData.strokes("M3.5 9.5L10 3.5l6.5 6", "M5.5 8.5V16a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V8.5")),
+  Lock(IconData.strokes("M5.5 9h9a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-9A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9z", "M7 9V6.5a3 3 0 0 1 6 0V9")),
   Close(IconData.strokes("M5 5l10 10", "M15 5L5 15")),
   Check(IconData.strokes("M4 10l4 4 8-8")),
   Chevron(IconData.strokes("M7 5l5 5-5 5")),
