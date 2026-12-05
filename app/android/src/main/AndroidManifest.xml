@@ -125,6 +125,106 @@
         <data android:scheme="https" />
         <data android:mimeType="*/*" />
       </intent-filter>
+      <!--
+        Direct downloadable file URLs tapped from apps that do not attach a MIME type
+        (e.g. Telegram, Reddit, browsers, email), so Android offers Ketch Expressive
+        as an "Always" download handler without intercepting regular webpages.
+      -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="http" />
+        <data android:scheme="https" />
+        <data android:host="*" />
+        <data android:pathPattern=".*\\.zip" />
+        <data android:pathPattern=".*\\..*\\.zip" />
+        <data android:pathPattern=".*\\..*\\..*\\.zip" />
+        <data android:pathPattern=".*\\.rar" />
+        <data android:pathPattern=".*\\..*\\.rar" />
+        <data android:pathPattern=".*\\..*\\..*\\.rar" />
+        <data android:pathPattern=".*\\.7z" />
+        <data android:pathPattern=".*\\..*\\.7z" />
+        <data android:pathPattern=".*\\..*\\..*\\.7z" />
+        <data android:pathPattern=".*\\.tar" />
+        <data android:pathPattern=".*\\..*\\.tar" />
+        <data android:pathPattern=".*\\..*\\..*\\.tar" />
+        <data android:pathPattern=".*\\.gz" />
+        <data android:pathPattern=".*\\..*\\.gz" />
+        <data android:pathPattern=".*\\..*\\..*\\.gz" />
+        <data android:pathPattern=".*\\.bz2" />
+        <data android:pathPattern=".*\\..*\\.bz2" />
+        <data android:pathPattern=".*\\..*\\..*\\.bz2" />
+        <data android:pathPattern=".*\\.xz" />
+        <data android:pathPattern=".*\\..*\\.xz" />
+        <data android:pathPattern=".*\\..*\\..*\\.xz" />
+        <data android:pathPattern=".*\\.apk" />
+        <data android:pathPattern=".*\\..*\\.apk" />
+        <data android:pathPattern=".*\\..*\\..*\\.apk" />
+        <data android:pathPattern=".*\\.apkm" />
+        <data android:pathPattern=".*\\..*\\.apkm" />
+        <data android:pathPattern=".*\\..*\\..*\\.apkm" />
+        <data android:pathPattern=".*\\.xapk" />
+        <data android:pathPattern=".*\\..*\\.xapk" />
+        <data android:pathPattern=".*\\..*\\..*\\.xapk" />
+        <data android:pathPattern=".*\\.pdf" />
+        <data android:pathPattern=".*\\..*\\.pdf" />
+        <data android:pathPattern=".*\\..*\\..*\\.pdf" />
+        <data android:pathPattern=".*\\.iso" />
+        <data android:pathPattern=".*\\..*\\.iso" />
+        <data android:pathPattern=".*\\..*\\..*\\.iso" />
+        <data android:pathPattern=".*\\.img" />
+        <data android:pathPattern=".*\\..*\\.img" />
+        <data android:pathPattern=".*\\..*\\..*\\.img" />
+        <data android:pathPattern=".*\\.exe" />
+        <data android:pathPattern=".*\\..*\\.exe" />
+        <data android:pathPattern=".*\\..*\\..*\\.exe" />
+        <data android:pathPattern=".*\\.msi" />
+        <data android:pathPattern=".*\\..*\\.msi" />
+        <data android:pathPattern=".*\\..*\\..*\\.msi" />
+        <data android:pathPattern=".*\\.dmg" />
+        <data android:pathPattern=".*\\..*\\.dmg" />
+        <data android:pathPattern=".*\\..*\\..*\\.dmg" />
+        <data android:pathPattern=".*\\.deb" />
+        <data android:pathPattern=".*\\..*\\.deb" />
+        <data android:pathPattern=".*\\..*\\..*\\.deb" />
+        <data android:pathPattern=".*\\.mp4" />
+        <data android:pathPattern=".*\\..*\\.mp4" />
+        <data android:pathPattern=".*\\..*\\..*\\.mp4" />
+        <data android:pathPattern=".*\\.mkv" />
+        <data android:pathPattern=".*\\..*\\.mkv" />
+        <data android:pathPattern=".*\\..*\\..*\\.mkv" />
+        <data android:pathPattern=".*\\.webm" />
+        <data android:pathPattern=".*\\..*\\.webm" />
+        <data android:pathPattern=".*\\..*\\..*\\.webm" />
+        <data android:pathPattern=".*\\.mov" />
+        <data android:pathPattern=".*\\..*\\.mov" />
+        <data android:pathPattern=".*\\..*\\..*\\.mov" />
+        <data android:pathPattern=".*\\.avi" />
+        <data android:pathPattern=".*\\..*\\.avi" />
+        <data android:pathPattern=".*\\..*\\..*\\.avi" />
+        <data android:pathPattern=".*\\.mp3" />
+        <data android:pathPattern=".*\\..*\\.mp3" />
+        <data android:pathPattern=".*\\..*\\..*\\.mp3" />
+        <data android:pathPattern=".*\\.flac" />
+        <data android:pathPattern=".*\\..*\\.flac" />
+        <data android:pathPattern=".*\\..*\\..*\\.flac" />
+        <data android:pathPattern=".*\\.m4a" />
+        <data android:pathPattern=".*\\..*\\.m4a" />
+        <data android:pathPattern=".*\\..*\\..*\\.m4a" />
+        <data android:pathPattern=".*\\.wav" />
+        <data android:pathPattern=".*\\..*\\.wav" />
+        <data android:pathPattern=".*\\..*\\..*\\.wav" />
+        <data android:pathPattern=".*\\.ogg" />
+        <data android:pathPattern=".*\\..*\\.ogg" />
+        <data android:pathPattern=".*\\..*\\..*\\.ogg" />
+        <data android:pathPattern=".*\\.epub" />
+        <data android:pathPattern=".*\\..*\\.epub" />
+        <data android:pathPattern=".*\\..*\\..*\\.epub" />
+        <data android:pathPattern=".*\\.torrent" />
+        <data android:pathPattern=".*\\..*\\.torrent" />
+        <data android:pathPattern=".*\\..*\\..*\\.torrent" />
+      </intent-filter>
     </activity>
     <service
       android:name="com.linroid.ketch.app.android.KetchService"
