@@ -1,5 +1,11 @@
 package com.linroid.ketch.app.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -55,6 +61,7 @@ import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchElevationLevel
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.theme.ketchSurface
+import com.linroid.ketch.app.ui.common.predictiveBackTransform
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.device_target_on
 import ketch.app.shared.generated.resources.settings_close
@@ -226,12 +233,19 @@ internal fun SettingsContent(
     val closeOrBack = {
       if (!twoPane && pageName != null) pageName = null else onClose()
     }
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
     if (!inWindow || !twoPane) {
       NavigationBackHandler(
-        state = rememberNavigationEventState(NavigationEventInfo.None),
+        state = backState,
         onBackCompleted = closeOrBack,
       )
     }
+    val motion = KetchTheme.motion
+    val backTransform = Modifier.predictiveBackTransform(
+      transitionStateProvider = { backState.transitionState },
+      shape = KetchTheme.shapes.dialog,
+      reduced = motion.reduced,
+    )
     val keys = Modifier
       .onPreviewKeyEvent { event ->
         val find = event.type == KeyEventType.KeyDown && event.toKeyPress() == SearchPress
@@ -262,7 +276,7 @@ internal fun SettingsContent(
       val selected = page ?: categories.first()
       Row(
         modifier = keys.fillMaxSize()
-          .then(if (inWindow) Modifier else Modifier.background(KetchTheme.colors.surface)),
+          .then(if (inWindow) Modifier else backTransform.background(KetchTheme.colors.surface)),
       ) {
         SettingsNav(
           categories = categories,
@@ -296,58 +310,88 @@ internal fun SettingsContent(
             Modifier.width(HairlineWidth).fillMaxHeight().background(KetchTheme.colors.hairline),
           )
         }
-        SettingsCategoryPage(
-          category = selected,
-          inset = KetchTheme.density.pagePadding,
-          onBack = null,
-          content = content,
+        AnimatedContent(
+          targetState = selected,
           modifier = pane,
-          jump = jump,
-          actions = {
-            if (selected.page.isDevicePage && device != null) {
-              SettingsDeviceChip(
-                devices = instances,
-                selected = device,
-                onSelect = selectDevice,
-                label = stringResource(Res.string.device_target_on),
-              )
-            }
-            if (!inWindow) {
-              KetchIconButton(
-                icon = KetchIcon.Close,
-                onClick = onClose,
-                contentDescription = stringResource(Res.string.settings_close),
-              )
-            }
+          transitionSpec = {
+            fadeIn(motion.expressiveEffects) togetherWith fadeOut(motion.expressiveFastEffects)
           },
-        )
-      }
-    } else {
-      Box(keys.fillMaxSize().background(KetchTheme.colors.canvas)) {
-        if (page == null) {
-          SettingsList(
-            categories = categories,
-            summaries = summaries,
-            inset = KetchTheme.density.pagePadding,
-            onOpen = open,
-            onClose = onClose,
-            deviceChip = chip,
-            search = search,
-            results = results,
-          )
-        } else {
+          label = "settings_two_pane_page",
+        ) { activeCategory ->
           SettingsCategoryPage(
-            category = page,
+            category = activeCategory,
             inset = KetchTheme.density.pagePadding,
-            onBack = { pageName = null },
+            onBack = null,
             content = content,
+            modifier = Modifier.fillMaxSize(),
             jump = jump,
-            actions = if (page.page.isDevicePage && device != null) {
-              { SettingsDeviceChip(instances, device, onSelect = selectDevice) }
-            } else {
-              null
+            actions = {
+              if (activeCategory.page.isDevicePage && device != null) {
+                SettingsDeviceChip(
+                  devices = instances,
+                  selected = device,
+                  onSelect = selectDevice,
+                  label = stringResource(Res.string.device_target_on),
+                )
+              }
+              if (!inWindow) {
+                KetchIconButton(
+                  icon = KetchIcon.Close,
+                  onClick = onClose,
+                  contentDescription = stringResource(Res.string.settings_close),
+                )
+              }
             },
           )
+        }
+      }
+    } else {
+      Box(keys.fillMaxSize().then(backTransform).background(KetchTheme.colors.canvas)) {
+        AnimatedContent(
+          targetState = page,
+          transitionSpec = {
+            when {
+              initialState == null && targetState != null ->
+                (slideInHorizontally(motion.expressiveIntOffset) { it / 4 } +
+                  fadeIn(motion.expressiveEffects)) togetherWith
+                  (slideOutHorizontally(motion.expressiveIntOffset) { -it / 6 } +
+                    fadeOut(motion.expressiveFastEffects))
+              initialState != null && targetState == null ->
+                (slideInHorizontally(motion.expressiveIntOffset) { -it / 6 } +
+                  fadeIn(motion.expressiveEffects)) togetherWith
+                  (slideOutHorizontally(motion.expressiveIntOffset) { it / 4 } +
+                    fadeOut(motion.expressiveFastEffects))
+              else ->
+                fadeIn(motion.expressiveEffects) togetherWith fadeOut(motion.expressiveFastEffects)
+            }
+          },
+          label = "settings_single_pane_page",
+        ) { activePage ->
+          if (activePage == null) {
+            SettingsList(
+              categories = categories,
+              summaries = summaries,
+              inset = KetchTheme.density.pagePadding,
+              onOpen = open,
+              onClose = onClose,
+              deviceChip = chip,
+              search = search,
+              results = results,
+            )
+          } else {
+            SettingsCategoryPage(
+              category = activePage,
+              inset = KetchTheme.density.pagePadding,
+              onBack = { pageName = null },
+              content = content,
+              jump = jump,
+              actions = if (activePage.page.isDevicePage && device != null) {
+                { SettingsDeviceChip(instances, device, onSelect = selectDevice) }
+              } else {
+                null
+              },
+            )
+          }
         }
       }
     }

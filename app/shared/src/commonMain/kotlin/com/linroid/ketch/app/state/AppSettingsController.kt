@@ -12,6 +12,7 @@ import com.linroid.ketch.config.AccentColor
 import com.linroid.ketch.config.AppearanceConfig
 import com.linroid.ketch.config.ConfigStore
 import com.linroid.ketch.config.DesktopSettings
+import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.config.IntegrationSettings
 import com.linroid.ketch.config.KetchConfig
 import com.linroid.ketch.config.NotificationSettings
@@ -94,6 +95,11 @@ class AppSettingsController(
   /** Persists download engine settings. */
   fun saveDownload(download: DownloadConfig) {
     update { it.copy(download = download) }
+  }
+
+  /** Persists which HTTP engine backend the embedded instance uses on next start. */
+  fun saveHttpEngine(backend: HttpEngineBackend) {
+    update { it.copy(httpEngine = backend) }
   }
 
   /** Persists the embedded instance's BitTorrent settings. */

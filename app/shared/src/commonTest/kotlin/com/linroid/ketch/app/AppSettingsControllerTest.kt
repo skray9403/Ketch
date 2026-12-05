@@ -9,6 +9,7 @@ import com.linroid.ketch.config.AiSettings
 import com.linroid.ketch.config.AppearanceConfig
 import com.linroid.ketch.config.CloseAction
 import com.linroid.ketch.config.DesktopSettings
+import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.config.KetchConfig
 import com.linroid.ketch.config.LlmProvider
 import com.linroid.ketch.config.LlmSettings
@@ -244,6 +245,16 @@ class AppSettingsControllerTest {
       assertEquals(accent, controller.accent)
     }
   }
+  @Test
+  fun `saveHttpEngine persists backend selection`() {
+    val store = RecordingConfigStore()
+    val controller = AppSettingsController(store)
+    assertEquals(HttpEngineBackend.Ktor, controller.config.httpEngine)
+
+    controller.saveHttpEngine(HttpEngineBackend.Adm)
+    assertEquals(HttpEngineBackend.Adm, controller.config.httpEngine)
+    assertEquals(HttpEngineBackend.Adm, store.load().httpEngine)
+  }
 }
 
 class AppDestinationTest {
@@ -251,7 +262,7 @@ class AppDestinationTest {
   @Test
   fun `discover is hidden while discovery is not offered`() {
     assertEquals(
-      listOf(AppDestination.Downloads, AppDestination.Connections, AppDestination.Devices),
+      listOf(AppDestination.Downloads, AppDestination.Browser, AppDestination.Connections, AppDestination.Devices),
       AppDestination.visible(discoverOffered = false),
     )
   }

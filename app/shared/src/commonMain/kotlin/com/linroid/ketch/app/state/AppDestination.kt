@@ -9,6 +9,7 @@ import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.shell_destination_connections
 import ketch.app.shared.generated.resources.shell_destination_devices
 import ketch.app.shared.generated.resources.shell_destination_discover
+import ketch.app.shared.generated.resources.shell_destination_browser
 import ketch.app.shared.generated.resources.shell_destination_downloads
 
 /**
@@ -25,6 +26,13 @@ enum class AppDestination(val label: UiText, val icon: KetchIcon, val command: K
     Res.string.shell_destination_downloads.text(),
     KetchIcon.Active,
     KetchCommands.tab(StatusFilter.All)
+  ),
+
+  /** Lightweight in-app browser with download interception. */
+  Browser(
+    Res.string.shell_destination_browser.text(),
+    KetchIcon.Globe,
+    KetchCommands.Browser
   ),
 
   /** AI search for downloads. */

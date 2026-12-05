@@ -96,6 +96,7 @@ kotlin {
       // The Discover history file.
       implementation(libs.kotlinx.serialization.json)
       implementation(libs.qrose)
+      implementation(libs.compose.animation)
       implementation(libs.compose.runtime)
       implementation(libs.compose.foundation)
       implementation(libs.compose.material3)

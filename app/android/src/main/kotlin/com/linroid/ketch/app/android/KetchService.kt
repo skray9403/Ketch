@@ -50,6 +50,9 @@ import com.linroid.ketch.app.state.pauseActiveTasks
 import com.linroid.ketch.app.state.toKetchAccent
 import com.linroid.ketch.config.DEVICE_FILE_NAME
 import com.linroid.ketch.config.DeviceStore
+import com.linroid.ketch.adm.http.AdmHttpEngine
+import com.linroid.ketch.adm.http.withNetworkInterfaces
+import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.config.KetchConfig
 import com.linroid.ketch.core.Ketch
 import com.linroid.ketch.core.geo.DbIpCountryDatabase
@@ -208,9 +211,11 @@ class KetchService : Service() {
         deviceName = instanceName,
         instanceId = instanceId,
         embeddedFactory = {
-          val httpEngine = KtorHttpEngine.withNetworkInterfaces(
-            getSystemService(ConnectivityManager::class.java)
-          )
+          val connectivityManager = getSystemService(ConnectivityManager::class.java)
+          val httpEngine = when (config.httpEngine) {
+            HttpEngineBackend.Adm -> AdmHttpEngine.withNetworkInterfaces(connectivityManager)
+            HttpEngineBackend.Ktor -> KtorHttpEngine.withNetworkInterfaces(connectivityManager)
+          }
           Ketch(
             httpEngine = httpEngine,
             taskStore = taskStore,

@@ -143,6 +143,16 @@ class SettingsSearchTest {
   }
 
   @Test
+  fun searchSettings_adm_findsDownloadEngineInNetwork() = runTest {
+    val hits = searchSettings("adm", every, allFeatures, loadSettingsSearchIndex())
+
+    val first = hits.first().entry
+    assertEquals(SettingsCategory.Network, first.category)
+    assertEquals("Download engine", first.title)
+    assertEquals("Network", first.page)
+  }
+
+  @Test
   fun settingsIndex_everyEntry_isNamedOnceOnItsPage() = runTest {
     val entries = loadSettingsSearchIndex().entries
     entries.forEach { entry ->

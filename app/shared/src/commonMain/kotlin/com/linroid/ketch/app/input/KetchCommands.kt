@@ -15,6 +15,7 @@ import ketch.app.shared.generated.resources.command_device_all
 import ketch.app.shared.generated.resources.command_device_switcher
 import ketch.app.shared.generated.resources.command_connections
 import ketch.app.shared.generated.resources.command_devices
+import ketch.app.shared.generated.resources.command_browser
 import ketch.app.shared.generated.resources.command_discover
 import ketch.app.shared.generated.resources.command_discover_allow
 import ketch.app.shared.generated.resources.command_discover_deny
@@ -160,6 +161,15 @@ object KetchCommands {
       inMenus = true,
     )
   }
+
+  /** Shows the built-in lightweight Browser page. */
+  val Browser: KetchCommand = KetchCommand(
+    id = "browser",
+    label = Res.string.command_browser.text(),
+    icon = KetchIcon.Globe,
+    mac = KeyChord(Key.B, primary = true),
+    inMenus = true,
+  )
 
   /** Shows the Discover page. */
   val Discover: KetchCommand = KetchCommand(
@@ -808,7 +818,7 @@ object KetchCommands {
   val all: List<KetchCommand> = buildList {
     addAll(listOf(Add, PasteLinks, AddClipboardLink, OpenTorrent, Palette, Search))
     addAll(tabs)
-    addAll(listOf(Discover, Connections, Devices))
+    addAll(listOf(Browser, Discover, Connections, Devices))
     addAll(devices)
     addAll(listOf(AllDevices, SwitchDevice, PauseAll, ResumeAll, RetryFailed, SlowLane))
     addAll(listOf(ShowDetails, ToggleSidebar, Activity, Undo, Settings, Shortcuts))

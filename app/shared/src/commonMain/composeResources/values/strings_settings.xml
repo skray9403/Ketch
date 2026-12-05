@@ -726,6 +726,13 @@
   <string name="settings_network_http_only">HTTP only. FTP and torrents use the system default.</string>
   <!-- A network picked before that the device no longer has. %1$s is its name, such as en5. -->
   <string name="settings_network_gone">%1$s · not connected</string>
+  <string name="settings_network_http_engine">HTTP engine</string>
+  <string name="settings_network_http_engine_label">Download engine</string>
+  <string name="settings_network_http_engine_ktor">Ktor</string>
+  <string name="settings_network_http_engine_adm">ADM</string>
+  <string name="settings_network_http_engine_ktor_hint">Default Ktor client. Takes effect after restarting the app.</string>
+  <string name="settings_network_http_engine_adm_hint">Task-scoped ADM engine with host rate limits, cookies, and range probing. Takes effect after restarting the app.</string>
+  <string name="settings_search_http_engine_keywords">http engine, adm, ktor, download engine, backend</string>
   <string name="settings_proxy">Proxy</string>
   <string name="settings_proxy_mode">Connect through</string>
   <!-- How downloads reach servers: the system's proxy settings, no proxy, or one typed here. -->

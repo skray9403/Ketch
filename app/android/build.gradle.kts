@@ -16,6 +16,7 @@ kotlin {
 android {
   namespace = "com.linroid.ketch.app.android"
   compileSdk = libs.versions.android.compileSdk.get().toInt()
+  compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
   defaultConfig {
     applicationId = "com.linroid.ketch.app"
@@ -138,6 +139,7 @@ dependencies {
   implementation(projects.config)
   implementation(projects.app.shared)
   implementation(projects.ai.discover)
+  implementation(projects.admHttp)
   implementation(projects.library.core)
   implementation(projects.library.ktor)
   implementation(projects.library.ftp)
@@ -149,6 +151,7 @@ dependencies {
   implementation(projects.library.sqlite)
   implementation(projects.library.server)
   implementation(libs.dnssd)
+  implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   debugImplementation(libs.compose.uiTooling)
 }

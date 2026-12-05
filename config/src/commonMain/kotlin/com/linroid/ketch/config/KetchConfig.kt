@@ -4,7 +4,13 @@ import com.linroid.ketch.api.DownloadConfig
 import com.linroid.ketch.api.Proxy
 import com.linroid.ketch.api.ProxyAddress
 import com.linroid.ketch.api.SpeedSettings
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Shared configuration for Ketch apps and CLI.
@@ -26,6 +32,32 @@ import kotlinx.serialization.Serializable
  * @property power whether the apps keep the system awake while downloading.
  * @property hooks commands and webhooks run on download events, only ever read from this file.
  */
+
+/**
+ * HTTP engine implementation used for downloads.
+ *
+ * Unknown values fall back to [Ktor] for forward-compatible config loading.
+ */
+@Serializable(with = HttpEngineBackendSerializer::class)
+enum class HttpEngineBackend(val id: String) {
+  Ktor(id = "ktor"),
+  Adm(id = "adm"),
+}
+
+internal object HttpEngineBackendSerializer : KSerializer<HttpEngineBackend> {
+  override val descriptor: SerialDescriptor =
+    PrimitiveSerialDescriptor("com.linroid.ketch.config.HttpEngineBackend", PrimitiveKind.STRING)
+
+  override fun serialize(encoder: Encoder, value: HttpEngineBackend) {
+    encoder.encodeString(value.id)
+  }
+
+  override fun deserialize(decoder: Decoder): HttpEngineBackend {
+    val id = decoder.decodeString().trim().lowercase()
+    return HttpEngineBackend.entries.firstOrNull { it.id == id } ?: HttpEngineBackend.Ktor
+  }
+}
+
 @Serializable
 data class KetchConfig(
   val name: String? = null,
@@ -42,6 +74,7 @@ data class KetchConfig(
   val integration: IntegrationSettings = IntegrationSettings(),
   val power: PowerSettings = PowerSettings(),
   val hooks: List<HookConfig> = emptyList(),
+  val httpEngine: HttpEngineBackend = HttpEngineBackend.Ktor,
 ) {
   /**
    * The proxy torrents go through: the manual one of `[download.proxy]` while
