@@ -1,0 +1,187 @@
+name: ntfy — Repository Events
+
+on:
+  push:
+    branches:
+      - main
+      - codex/ketch-http-engine-implementation
+      - feat/m3-expressive-ui
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - closed
+  issues:
+    types:
+      - opened
+      - reopened
+      - closed
+      - assigned
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  notify-push:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Send commit notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_AUTHOR: ${{ github.event.head_commit.author.name || github.actor }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url || github.event.compare }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          SUBJECT="$(printf '%s' "${COMMIT_MESSAGE}" | head -n 1)"
+          export NTFY_TITLE="${REPO_NAME}: Push to ${BRANCH_NAME}"
+          export NTFY_PRIORITY="2"
+          export NTFY_TAGS="memo"
+          export NTFY_CLICK="${COMMIT_URL}"
+          export NTFY_ACTIONS="view, View Commit, ${COMMIT_URL}"
+          export NTFY_BODY="Repository: ${REPO_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA}
+          Author: ${COMMIT_AUTHOR}
+          Subject: ${SUBJECT}"
+          bash .github/scripts/notify-ntfy.sh
+
+  notify-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Send pull request notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [[ "${PR_ACTION}" == "closed" && "${PR_MERGED}" == "true" ]]; then
+            STATUS="Merged"
+            TAGS="tada"
+          elif [[ "${PR_ACTION}" == "closed" ]]; then
+            STATUS="Closed without merging"
+            TAGS="x"
+          elif [[ "${PR_ACTION}" == "ready_for_review" ]]; then
+            STATUS="Ready for review"
+            TAGS="eyes"
+          else
+            STATUS="${PR_ACTION^}"
+            TAGS="twisted_rightwards_arrows"
+          fi
+          export NTFY_TITLE="${REPO_NAME}: PR #${PR_NUMBER} ${STATUS}"
+          export NTFY_PRIORITY="2"
+          export NTFY_TAGS="${TAGS}"
+          export NTFY_CLICK="${PR_URL}"
+          export NTFY_ACTIONS="view, Open PR, ${PR_URL}"
+          export NTFY_BODY="Repository: ${REPO_NAME}
+          PR #${PR_NUMBER}: ${PR_TITLE}
+          Author: ${PR_AUTHOR}
+          Target: ${PR_BASE}
+          Status: ${STATUS}"
+          bash .github/scripts/notify-ntfy.sh
+
+  notify-issue:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Send issue notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          ISSUE_ACTION: ${{ github.event.action }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_ASSIGNEE: ${{ github.event.assignee.login || '' }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          STATUS="${ISSUE_ACTION^}"
+          TAGS="beetle"
+          if [[ "${ISSUE_ACTION}" == "closed" ]]; then
+            TAGS="white_check_mark"
+          fi
+          EXTRA=""
+          if [[ -n "${ISSUE_ASSIGNEE}" ]]; then
+            EXTRA=$'\n'"Assignee: ${ISSUE_ASSIGNEE}"
+          fi
+          export NTFY_TITLE="${REPO_NAME}: Issue #${ISSUE_NUMBER} ${STATUS}"
+          export NTFY_PRIORITY="2"
+          export NTFY_TAGS="${TAGS}"
+          export NTFY_CLICK="${ISSUE_URL}"
+          export NTFY_ACTIONS="view, Open Issue, ${ISSUE_URL}"
+          export NTFY_BODY="Repository: ${REPO_NAME}
+          Issue #${ISSUE_NUMBER}: ${ISSUE_TITLE}
+          Author: ${ISSUE_AUTHOR}
+          Status: ${STATUS}${EXTRA}"
+          bash .github/scripts/notify-ntfy.sh
+
+  notify-release:
+    if: github.event_name == 'release' && github.event.release.tag_name != 'ci-latest'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Send release notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_ASSETS_JSON: ${{ toJson(github.event.release.assets) }}
+        run: |
+          APK_ACTION="$(python3 - << 'PY'
+          import json, os
+          assets = json.loads(os.environ.get("RELEASE_ASSETS_JSON", "[]"))
+          apks = [a for a in assets if a.get("name", "").endswith(".apk") and a.get("browser_download_url")]
+          if apks:
+              print(f"view, Download APK, {apks[0]['browser_download_url']}; ")
+          PY
+          )"
+          export NTFY_TITLE="${REPO_NAME}: Release ${RELEASE_TAG} Published"
+          export NTFY_PRIORITY="3"
+          export NTFY_TAGS="rocket,package"
+          export NTFY_CLICK="${RELEASE_URL}"
+          export NTFY_ACTIONS="${APK_ACTION}view, Release Notes, ${RELEASE_URL}"
+          export NTFY_BODY="Repository: ${REPO_NAME}
+          Release: ${RELEASE_NAME}
+          Version: ${RELEASE_TAG}
+          Notes: ${RELEASE_URL}"
+          bash .github/scripts/notify-ntfy.sh

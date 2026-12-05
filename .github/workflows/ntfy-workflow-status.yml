@@ -1,0 +1,253 @@
+name: ntfy — Workflow Status & CI APK Release
+
+on:
+  workflow_run:
+    workflows:
+      - "Android Debug APK"
+      - "Tests"
+      - "Release"
+      - "Deploy Web App"
+      - "Extension Release"
+    types:
+      - requested
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  notify-start:
+    if: >-
+      github.event.action == 'requested' &&
+      (github.event.workflow_run.name == 'Android Debug APK' || github.event.workflow_run.name == 'Release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Send workflow started notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+          ACTOR: ${{ github.event.workflow_run.triggering_actor.login || github.actor }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          SUBJECT="$(printf '%s' "${COMMIT_MSG}" | head -n 1)"
+          export NTFY_TITLE="${REPO_NAME}: ${WF_NAME} Started (#${RUN_NUMBER})"
+          export NTFY_PRIORITY="2"
+          export NTFY_TAGS="hourglass_flowing_sand"
+          export NTFY_CLICK="${RUN_URL}"
+          export NTFY_ACTIONS="view, Build Logs, ${RUN_URL}"
+          export NTFY_BODY="Repository: ${REPO_NAME}
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Run: #${RUN_NUMBER}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Triggered by: ${ACTOR}
+          Status: Started"
+          bash .github/scripts/notify-ntfy.sh
+
+  publish-and-notify:
+    if: github.event.action == 'completed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            .github/scripts
+
+      - name: Classify workflow outcome and failure category
+        id: classify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          TRUSTED_APK="false"
+          if [[ "${WF_NAME}" == "Android Debug APK" \
+             && "${CONCLUSION}" == "success" \
+             && "${HEAD_EVENT}" != "pull_request" \
+             && "${HEAD_REPO}" == "${REPO_SLUG}" \
+             && ( "${HEAD_BRANCH}" == "${DEFAULT_BRANCH}" \
+                  || "${HEAD_BRANCH}" == "codex/ketch-http-engine-implementation" \
+                  || "${HEAD_BRANCH}" == "feat/m3-expressive-ui" ) ]]; then
+            TRUSTED_APK="true"
+          fi
+          echo "trusted_apk=${TRUSTED_APK}" >> "${GITHUB_OUTPUT}"
+
+          FAILURE_REASON=""
+          if [[ "${CONCLUSION}" == "failure" ]]; then
+            JOBS_JSON="$(gh api "repos/${REPO_SLUG}/actions/runs/${RUN_ID}/jobs" 2>/dev/null || echo '{}')"
+            FAILURE_REASON="$(python3 - "${JOBS_JSON}" << 'PY'
+          import json, sys
+          data = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
+          failed_steps = []
+          for job in data.get("jobs", []):
+              if job.get("conclusion") == "failure":
+                  for step in job.get("steps", []):
+                      if step.get("conclusion") == "failure":
+                          failed_steps.append(f"{job.get('name','')} / {step.get('name','')}")
+                  if not failed_steps:
+                      failed_steps.append(job.get("name", ""))
+          text = " ".join(failed_steps).lower()
+          if any(k in text for k in ("lint", "ktlint", "detekt", "checkstyle")):
+              print("Lint failure")
+          elif any(k in text for k in ("test", "junit", "verification")):
+              print("Unit-test failure")
+          elif any(k in text for k in ("apk", "assemble", "stage apk")):
+              print("APK generation failure")
+          elif any(k in text for k in ("compile", "build", "gradle")):
+              print("Compilation failure")
+          else:
+              print("Build failure")
+          PY
+            )"
+          fi
+          echo "failure_reason=${FAILURE_REASON}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download APK artifact from trusted Android build
+        if: steps.classify.outputs.trusted_apk == 'true'
+        id: download_apk
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: downloaded-artifacts
+
+      - name: Publish APK to rolling ci-latest release
+        if: steps.classify.outputs.trusted_apk == 'true' && steps.download_apk.outcome == 'success'
+        id: publish_apk
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_SEARCH_DIR: downloaded-artifacts
+          REPO_SLUG: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [[ "${BRANCH_NAME}" == "feat/m3-expressive-ui" ]]; then
+            export APK_VARIANT="expressive-direct-debug"
+          else
+            export APK_VARIANT="direct-debug"
+          fi
+          bash .github/scripts/publish-ci-apk.sh
+
+      - name: Send workflow result notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          BRANCH_NAME: ${{ github.event.workflow_run.head_branch }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+          ACTOR: ${{ github.event.workflow_run.triggering_actor.login || github.actor }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          TRUSTED_APK: ${{ steps.classify.outputs.trusted_apk }}
+          FAILURE_REASON: ${{ steps.classify.outputs.failure_reason }}
+          APK_PUBLISHED: ${{ steps.publish_apk.outputs.published || 'false' }}
+          APK_PRIMARY_URL: ${{ steps.publish_apk.outputs.primary_apk_url || '' }}
+          APK_ACTIONS: ${{ steps.publish_apk.outputs.actions_header || '' }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          SUBJECT="$(printf '%s' "${COMMIT_MSG}" | head -n 1)"
+
+          if [[ "${CONCLUSION}" == "success" && "${TRUSTED_APK}" == "true" && "${APK_PUBLISHED}" == "true" ]]; then
+            VARIANT_LABEL="Direct Debug"
+            if [[ "${BRANCH_NAME}" == "feat/m3-expressive-ui" ]]; then
+              VARIANT_LABEL="Expressive Direct Debug"
+            fi
+            export NTFY_TITLE="${REPO_NAME}: BUILD SUCCESSFUL (#${RUN_NUMBER})"
+            export NTFY_PRIORITY="3"
+            export NTFY_TAGS="white_check_mark,rocket"
+            export NTFY_CLICK="${APK_PRIMARY_URL}"
+            export NTFY_ACTIONS="${APK_ACTIONS}"
+            export NTFY_BODY="Repository: ${REPO_NAME}
+          BUILD SUCCESSFUL
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Run: #${RUN_NUMBER}
+          Variant: ${VARIANT_LABEL}
+          Triggered by: ${ACTOR}
+          APK: Available"
+          elif [[ "${CONCLUSION}" == "success" && "${TRUSTED_APK}" == "true" ]]; then
+            export NTFY_TITLE="${REPO_NAME}: APK Built, Release Upload Failed (#${RUN_NUMBER})"
+            export NTFY_PRIORITY="4"
+            export NTFY_TAGS="warning"
+            export NTFY_CLICK="${RUN_URL}"
+            export NTFY_ACTIONS="view, Build Logs, ${RUN_URL}"
+            export NTFY_BODY="Repository: ${REPO_NAME}
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Run: #${RUN_NUMBER}
+          Triggered by: ${ACTOR}
+          Result: APK built, but ci-latest release upload failed"
+          elif [[ "${CONCLUSION}" == "success" ]]; then
+            export NTFY_TITLE="${REPO_NAME}: ${WF_NAME} Succeeded (#${RUN_NUMBER})"
+            export NTFY_PRIORITY="3"
+            export NTFY_TAGS="white_check_mark"
+            export NTFY_CLICK="${RUN_URL}"
+            export NTFY_ACTIONS="view, Build Logs, ${RUN_URL}"
+            export NTFY_BODY="Repository: ${REPO_NAME}
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Run: #${RUN_NUMBER}
+          Triggered by: ${ACTOR}
+          Result: Success"
+          elif [[ "${CONCLUSION}" == "cancelled" ]]; then
+            export NTFY_TITLE="${REPO_NAME}: ${WF_NAME} Cancelled (#${RUN_NUMBER})"
+            export NTFY_PRIORITY="4"
+            export NTFY_TAGS="warning"
+            export NTFY_CLICK="${RUN_URL}"
+            export NTFY_ACTIONS="view, Build Logs, ${RUN_URL}"
+            export NTFY_BODY="Repository: ${REPO_NAME}
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Run: #${RUN_NUMBER}
+          Triggered by: ${ACTOR}
+          Result: Workflow cancelled"
+          else
+            REASON="${FAILURE_REASON:-Build failure}"
+            export NTFY_TITLE="${REPO_NAME}: ${WF_NAME} FAILED (#${RUN_NUMBER})"
+            export NTFY_PRIORITY="5"
+            export NTFY_TAGS="rotating_light"
+            export NTFY_CLICK="${RUN_URL}"
+            export NTFY_ACTIONS="view, Build Logs, ${RUN_URL}"
+            export NTFY_BODY="Repository: ${REPO_NAME}
+          Workflow: ${WF_NAME}
+          Branch: ${BRANCH_NAME}
+          Commit: ${SHORT_SHA} - ${SUBJECT}
+          Run: #${RUN_NUMBER}
+          Triggered by: ${ACTOR}
+          Result: ${REASON} (${CONCLUSION})"
+          fi
+          bash .github/scripts/notify-ntfy.sh
