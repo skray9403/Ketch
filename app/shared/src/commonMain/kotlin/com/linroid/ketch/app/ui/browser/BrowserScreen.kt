@@ -90,6 +90,11 @@ import ketch.app.shared.generated.resources.browser_reload
 import ketch.app.shared.generated.resources.browser_stop
 import ketch.app.shared.generated.resources.browser_tab_untitled
 import ketch.app.shared.generated.resources.browser_tabs
+import ketch.app.shared.generated.resources.browser_tap_media_download
+import ketch.app.shared.generated.resources.browser_page_media
+import ketch.app.shared.generated.resources.browser_page_media_empty
+import ketch.app.shared.generated.resources.browser_media_video
+import ketch.app.shared.generated.resources.browser_media_image
 import org.jetbrains.compose.resources.stringResource
 
 private data class ChromeShortcut(val label: String, val badge: String, val url: String)
@@ -124,6 +129,7 @@ internal fun BrowserScreen(
   var omnibarFocused by remember { mutableStateOf(false) }
   var tabSwitcherOpen by remember { mutableStateOf(false) }
   var menuOpen by remember { mutableStateOf(false) }
+  var mediaSheetOpen by remember { mutableStateOf(false) }
 
   val focusManager = LocalFocusManager.current
   val uriHandler = LocalUriHandler.current
@@ -284,12 +290,8 @@ internal fun BrowserScreen(
             } else if (controller.currentUrl.isNotEmpty()) {
               IconButton(
                 onClick = {
-                  openCapture(
-                    BrowserDownloadCapture(
-                      url = controller.currentUrl,
-                      fileName = guessDownloadFileName(controller.currentUrl),
-                    ),
-                  )
+                  controller.scanPageMedia()
+                  mediaSheetOpen = true
                 },
                 modifier = Modifier.size(32.dp),
               ) {
@@ -489,6 +491,34 @@ internal fun BrowserScreen(
                 controller.toggleOnlyLargeDownloads()
               },
             )
+
+            DropdownMenuItem(
+              text = {
+                Text(
+                  text = stringResource(Res.string.browser_tap_media_download),
+                  style = typography.body,
+                  color = colors.textPrimary,
+                )
+              },
+              leadingIcon = {
+                KetchIconImage(KetchIcon.Active, size = 18.dp, tint = colors.textSecondary)
+              },
+              trailingIcon = {
+                Checkbox(
+                  checked = controller.tapMediaToDownload,
+                  onCheckedChange = null,
+                  colors = CheckboxDefaults.colors(
+                    checkedColor = colors.accent,
+                    uncheckedColor = colors.borderStrong,
+                    checkmarkColor = colors.onAccent,
+                  ),
+                )
+              },
+              onClick = {
+                menuOpen = false
+                controller.toggleTapMediaToDownload()
+              },
+            )
           }
         }
       }
@@ -520,6 +550,130 @@ internal fun BrowserScreen(
         onDownloadCaptured = openCapture,
         modifier = Modifier.weight(1f).fillMaxWidth(),
       )
+    }
+  }
+
+  // Material 3 ModalBottomSheet Page Media Grabber (Pictures & Videos)
+  if (mediaSheetOpen) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+      onDismissRequest = { mediaSheetOpen = false },
+      sheetState = sheetState,
+      containerColor = colors.canvas,
+      contentColor = colors.textPrimary,
+      shape = shapes.dialog,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = spacing.s4)
+          .padding(bottom = spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(spacing.s3),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = stringResource(Res.string.browser_page_media),
+            style = typography.titleM,
+            color = colors.textPrimary,
+          )
+          FilledTonalButton(
+            onClick = {
+              mediaSheetOpen = false
+              if (controller.currentUrl.isNotEmpty()) {
+                openCapture(
+                  BrowserDownloadCapture(
+                    url = controller.currentUrl,
+                    fileName = guessDownloadFileName(controller.currentUrl),
+                  ),
+                )
+              }
+            },
+          ) {
+            Text(
+              text = stringResource(Res.string.browser_download_url),
+              style = typography.label,
+              color = colors.accentText,
+            )
+          }
+        }
+
+        if (controller.detectedMedia.isEmpty()) {
+          Text(
+            text = stringResource(Res.string.browser_page_media_empty),
+            style = typography.body,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(vertical = spacing.s4),
+          )
+        } else {
+          LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(spacing.s2),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            items(controller.detectedMedia, key = { it.url }) { media ->
+              Card(
+                onClick = {
+                  mediaSheetOpen = false
+                  openCapture(
+                    BrowserDownloadCapture(
+                      url = media.url,
+                      fileName = media.fileName ?: guessDownloadFileName(media.url),
+                      mimeType = if (media.kind == BrowserMediaKind.Video) "video/*" else "image/*",
+                    ),
+                  )
+                },
+                shape = shapes.card,
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.s4, vertical = spacing.s3),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+                ) {
+                  KetchIconImage(
+                    icon = if (media.kind == BrowserMediaKind.Video) KetchIcon.Play else KetchIcon.Active,
+                    size = 18.dp,
+                    tint = colors.accent,
+                  )
+                  Column(Modifier.weight(1f)) {
+                    Text(
+                      text = media.fileName ?: displayHostOrUrl(media.url),
+                      style = typography.label,
+                      color = colors.textPrimary,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                      text = stringResource(
+                        if (media.kind == BrowserMediaKind.Video) {
+                          Res.string.browser_media_video
+                        } else {
+                          Res.string.browser_media_image
+                        },
+                      ) + " · " + displayHostOrUrl(media.url),
+                      style = typography.caption,
+                      color = colors.textSecondary,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                  KetchIconImage(
+                    icon = KetchIcon.Active,
+                    size = 18.dp,
+                    tint = colors.accentText,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 

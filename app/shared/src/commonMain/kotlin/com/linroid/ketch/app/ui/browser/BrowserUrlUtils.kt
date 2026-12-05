@@ -22,6 +22,19 @@ data class BrowserDownloadCapture(
   val headers: Map<String, String> = emptyMap(),
 )
 
+/** Kind of media element detected on the current web page. */
+internal enum class BrowserMediaKind {
+  Video,
+  Image,
+}
+
+/** A picture or video discovered on the active page for one-tap download. */
+internal data class BrowserMediaItem(
+  val url: String,
+  val kind: BrowserMediaKind,
+  val fileName: String? = null,
+)
+
 /** A single tab in the Chrome-style multi-tab browser. */
 internal data class BrowserTab(
   val id: Int,
@@ -37,12 +50,15 @@ internal sealed interface BrowserCommand {
   data object Reload : BrowserCommand
   data object Stop : BrowserCommand
   data class SetDesktopMode(val enabled: Boolean) : BrowserCommand
+  data class SetTapMediaMode(val enabled: Boolean) : BrowserCommand
+  data object ScanPageMedia : BrowserCommand
 }
 
 /**
  * Lightweight state holder for the Chrome-style in-app browser. Holds multi-tab state,
- * desktop-site preference, optional 50 MB interception threshold, and a monotonic command
- * counter so platform WebView instances never leak into common Compose code.
+ * desktop-site preference, optional 50 MB interception threshold, one-tap picture/video
+ * download mode, detected page media, and a monotonic command counter so platform WebView
+ * instances never leak into common Compose code.
  */
 @Stable
 internal class BrowserController(initialUrl: String = "") {
@@ -63,6 +79,9 @@ internal class BrowserController(initialUrl: String = "") {
     private set
   var onlyLargeDownloads: Boolean by mutableStateOf(false)
     private set
+  var tapMediaToDownload: Boolean by mutableStateOf(true)
+    private set
+  var detectedMedia: List<BrowserMediaItem> by mutableStateOf(emptyList())
 
   /** Active minimum byte size for automatic download interception (`0L` captures all). */
   val minInterceptBytes: Long
@@ -77,6 +96,7 @@ internal class BrowserController(initialUrl: String = "") {
     val normalized = normalizeBrowserInput(rawInput)
     if (normalized.isEmpty()) return
     currentUrl = normalized
+    detectedMedia = emptyList()
     updateActiveTab(url = normalized, title = pageTitle)
     dispatch(BrowserCommand.Load(normalized))
   }
@@ -88,6 +108,7 @@ internal class BrowserController(initialUrl: String = "") {
     progress = 0f
     canGoBack = false
     canGoForward = false
+    detectedMedia = emptyList()
     updateActiveTab(url = "", title = "")
     dispatch(BrowserCommand.Stop)
   }
@@ -117,6 +138,15 @@ internal class BrowserController(initialUrl: String = "") {
     onlyLargeDownloads = !onlyLargeDownloads
   }
 
+  fun toggleTapMediaToDownload() {
+    tapMediaToDownload = !tapMediaToDownload
+    dispatch(BrowserCommand.SetTapMediaMode(tapMediaToDownload))
+  }
+
+  fun scanPageMedia() {
+    if (currentUrl.isNotEmpty()) dispatch(BrowserCommand.ScanPageMedia)
+  }
+
   fun newTab(initialUrl: String = "") {
     val normalized = if (initialUrl.isBlank()) "" else normalizeBrowserInput(initialUrl)
     val tab = BrowserTab(id = nextTabId++, url = normalized)
@@ -133,6 +163,7 @@ internal class BrowserController(initialUrl: String = "") {
     progress = 0f
     canGoBack = false
     canGoForward = false
+    detectedMedia = emptyList()
     if (tab.url.isNotEmpty()) {
       dispatch(BrowserCommand.Load(tab.url))
     } else {

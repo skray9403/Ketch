@@ -27,6 +27,11 @@
   <string name="browser_ntp_search_hint">Search or type URL</string>
   <string name="browser_tab_untitled">New tab</string>
   <string name="browser_clear_url">Clear address</string>
+  <string name="browser_tap_media_download">Tap picture/video to download</string>
+  <string name="browser_page_media">Page media</string>
+  <string name="browser_page_media_empty">No pictures or videos detected on this page yet.</string>
+  <string name="browser_media_video">Video</string>
+  <string name="browser_media_image">Picture</string>
   <string name="shell_destination_discover">Discover</string>
   <string name="shell_destination_connections">Connections</string>
   <string name="shell_destination_devices">Devices</string>
