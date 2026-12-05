@@ -63,6 +63,7 @@ import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.common.predictiveBackTransform
 import com.linroid.ketch.app.ui.connect.ConnectHost
 import com.linroid.ketch.app.ui.connect.ConnectLanding
+import com.linroid.ketch.app.ui.browser.BrowserScreen
 import com.linroid.ketch.app.ui.connections.ConnectionsScreen
 import com.linroid.ketch.app.ui.devices.DevicesScreen
 import com.linroid.ketch.app.ui.devices.rememberDeviceTypes
@@ -635,6 +636,7 @@ private fun Destination(
 ) {
   when (destination) {
     AppDestination.Downloads -> DownloadsScreen(appState, layout.info, Modifier.fillMaxSize())
+    AppDestination.Browser -> BrowserScreen(appState)
     AppDestination.Discover -> DiscoverScreen(appState)
     AppDestination.Connections -> ConnectionsScreen(appState)
     AppDestination.Devices -> DevicesScreen(appState)

@@ -10,6 +10,7 @@
   <string name="command_add_torrent">Open torrent file…</string>
   <string name="command_palette">Command palette</string>
   <string name="command_search">Search downloads</string>
+  <string name="command_browser">Browser</string>
   <string name="command_discover">Discover</string>
   <string name="command_connections">Connections</string>
   <string name="command_devices">Devices</string>

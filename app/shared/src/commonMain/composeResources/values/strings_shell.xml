@@ -6,6 +6,17 @@
 <resources>
   <!-- The pages of the navigation: the sidebar, the rail and the phone's bottom bar. -->
   <string name="shell_destination_downloads">Downloads</string>
+  <string name="shell_destination_browser">Browser</string>
+  <!-- Lightweight in-app browser controls and empty state. -->
+  <string name="browser_address_placeholder">Search or enter URL</string>
+  <string name="browser_back">Back</string>
+  <string name="browser_forward">Forward</string>
+  <string name="browser_reload">Reload</string>
+  <string name="browser_stop">Stop loading</string>
+  <string name="browser_download_url">Send to Ketch</string>
+  <string name="browser_open_external">Open in browser</string>
+  <string name="browser_empty_title">Lightweight browser</string>
+  <string name="browser_empty_body">Browse download pages, sign in to file hosts, and tap any file link to capture it with cookies into Ketch.</string>
   <string name="shell_destination_discover">Discover</string>
   <string name="shell_destination_connections">Connections</string>
   <string name="shell_destination_devices">Devices</string>

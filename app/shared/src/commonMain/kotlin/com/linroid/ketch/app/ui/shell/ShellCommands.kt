@@ -137,6 +137,7 @@ internal class ShellCommands(
         // The shell shows Downloads for it, and the page's field takes the focus.
         state.requestSearchFocus()
       }
+      KetchCommands.Browser -> return shell.show(AppDestination.Browser)
       KetchCommands.Discover -> {
         if (!shell.show(AppDestination.Discover)) return false
         // On Discover already, the key goes to its composer, past the floating history.
