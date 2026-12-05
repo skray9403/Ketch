@@ -1,5 +1,6 @@
 package com.linroid.ketch.app.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,10 +60,24 @@ fun KetchChip(
   val colors = KetchTheme.colors
   val density = KetchTheme.density
   val spacing = KetchTheme.spacing
-  val shape = KetchTheme.shapes.full
   val interactions = remember { MutableInteractionSource() }
+  val shape = rememberExpressiveMorphShape(
+    interactions = interactions,
+    defaultRadius = 18.dp,
+    morphedRadius = 10.dp,
+    selected = selected,
+  )
   val overlay = rememberInteractionOverlay(interactions, enabled)
+  val scale = rememberPressScale(interactions)
   val focus = rememberFocusVisibility()
+  val fill by animateColorAsState(
+    targetValue = if (selected) colors.accentSoft else colors.surface,
+    animationSpec = KetchTheme.motion.expressiveColor,
+  )
+  val borderColor by animateColorAsState(
+    targetValue = if (selected) colors.accentSoft else colors.borderStrong,
+    animationSpec = KetchTheme.motion.expressiveColor,
+  )
   val ink = if (selected) colors.accentText else colors.textPrimary
   val checked = selected && (checkWhenSelected || leadingIcon == null)
   val glyph = if (checked) KetchIcon.Check else leadingIcon
@@ -70,12 +86,16 @@ fun KetchChip(
     horizontalArrangement = Arrangement.spacedBy(spacing.s1),
     modifier = modifier
       .focusRing(focus.visible, shape, colors.focusRing)
-      .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
+      .graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        alpha = if (enabled) 1f else DISABLED_ALPHA
+      }
       .height(density.chip)
       .clip(shape)
-      .background(if (selected) colors.accentSoft else colors.surface)
+      .background(fill)
       .background(overlay)
-      .border(1.dp, if (selected) colors.accentSoft else colors.borderStrong, shape)
+      .border(1.dp, borderColor, shape)
       .trackFocusVisibility(focus)
       .toggleable(
         value = selected,

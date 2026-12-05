@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -161,9 +162,14 @@ fun KetchSwitch(
   val focus = rememberFocusVisibility()
   val track = density.switchTrack
   val thumb = track.height - SwitchInset * 2
+  val pressed by interactions.collectIsPressedAsState()
+  val thumbWidth by animateDpAsState(
+    targetValue = if (pressed && enabled) thumb + 4.dp else thumb,
+    animationSpec = motion.expressiveDp,
+  )
   val thumbOffset by animateDpAsState(
-    targetValue = if (checked) track.width - thumb - SwitchInset * 2 else 0.dp,
-    animationSpec = tween(motion.short, easing = motion.easeStandard),
+    targetValue = if (checked) track.width - thumbWidth - SwitchInset * 2 else 0.dp,
+    animationSpec = motion.expressiveDp,
   )
   val fill by animateColorAsState(
     targetValue = when {
@@ -171,7 +177,7 @@ fun KetchSwitch(
       checked -> colors.accent
       else -> colors.borderStrong
     },
-    animationSpec = tween(motion.short),
+    animationSpec = motion.expressiveColor,
   )
   val toggle = if (onCheckedChange != null) {
     Modifier
@@ -215,7 +221,7 @@ fun KetchSwitch(
       Box(
         Modifier
           .offset(x = thumbOffset)
-          .size(thumb)
+          .size(width = thumbWidth, height = thumb)
           .clip(shape)
           .background(Color.White),
       )

@@ -105,9 +105,13 @@ private fun ButtonBody(
 ) {
   val colors = KetchTheme.colors
   val density = KetchTheme.density
-  val shape = KetchTheme.shapes.button
   val style = buttonStyle(variant, colors)
   val interactions = remember { MutableInteractionSource() }
+  val shape = rememberExpressiveMorphShape(
+    interactions = interactions,
+    defaultRadius = 24.dp,
+    morphedRadius = 10.dp,
+  )
   val active = enabled && !loading
   val overlay = rememberInteractionOverlay(interactions, active)
   val scale = rememberPressScale(interactions)
@@ -182,8 +186,13 @@ fun KetchIconButton(
 ) {
   val colors = KetchTheme.colors
   val density = KetchTheme.density
-  val shape = KetchTheme.shapes.sm
   val interactions = remember { MutableInteractionSource() }
+  val shape = rememberExpressiveMorphShape(
+    interactions = interactions,
+    defaultRadius = 20.dp,
+    morphedRadius = 10.dp,
+    selected = selected,
+  )
   val overlay = rememberInteractionOverlay(interactions, enabled)
   val scale = rememberPressScale(interactions)
   val focus = rememberFocusVisibility()

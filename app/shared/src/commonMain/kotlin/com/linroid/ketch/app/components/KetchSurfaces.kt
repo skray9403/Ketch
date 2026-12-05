@@ -2,6 +2,7 @@ package com.linroid.ketch.app.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -209,7 +211,7 @@ fun KetchSidebarItem(
       // Fades by alpha alone: Color.Transparent is transparent black, which flashes grey.
       else -> colors.sidebarItemHover.copy(alpha = 0f)
     },
-    animationSpec = tween(KetchTheme.motion.micro),
+    animationSpec = KetchTheme.motion.expressiveColor,
   )
   Row(
     verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +303,7 @@ internal fun rememberInteractionOverlay(
   val pressed by interactions.collectIsPressedAsState()
   val overlay by animateColorAsState(
     targetValue = KetchTheme.colors.interactionOverlay(enabled && hovered, enabled && pressed),
-    animationSpec = tween(KetchTheme.motion.micro),
+    animationSpec = KetchTheme.motion.expressiveColor,
   )
   return overlay
 }
@@ -312,9 +314,28 @@ internal fun rememberPressScale(interactions: MutableInteractionSource): Float {
   val pressed by interactions.collectIsPressedAsState()
   val scale by animateFloatAsState(
     targetValue = if (pressed) PRESSED_SCALE else 1f,
-    animationSpec = tween(KetchTheme.motion.micro),
+    animationSpec = KetchTheme.motion.expressiveFastSpatial,
   )
   return scale
+}
+
+/**
+ * Material 3 Expressive shape-morphing helper: springs corner radius from [defaultRadius] to
+ * [morphedRadius] when pressed or selected.
+ */
+@Composable
+internal fun rememberExpressiveMorphShape(
+  interactions: MutableInteractionSource,
+  defaultRadius: Dp,
+  morphedRadius: Dp,
+  selected: Boolean = false,
+): RoundedCornerShape {
+  val pressed by interactions.collectIsPressedAsState()
+  val radius by animateDpAsState(
+    targetValue = if (pressed || selected) morphedRadius else defaultRadius,
+    animationSpec = KetchTheme.motion.expressiveDp,
+  )
+  return RoundedCornerShape(radius)
 }
 
 /**
@@ -387,7 +408,7 @@ internal fun Modifier.popupAppear(focus: FocusRequester): Modifier {
   val motion = KetchTheme.motion
   LaunchedEffect(Unit) {
     focus.requestFocus()
-    appear.animateTo(1f, tween(motion.short, easing = motion.easeDecelerate))
+    appear.animateTo(1f, motion.expressiveFastSpatial)
   }
   return graphicsLayer {
     alpha = appear.value

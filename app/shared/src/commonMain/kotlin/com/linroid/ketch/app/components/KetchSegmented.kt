@@ -89,7 +89,7 @@ fun <T> KetchSegmented(
       thumbX.snapTo(x.toFloat())
       thumbWidth.snapTo(width.toFloat())
     } else {
-      val spec = tween<Float>(motion.short, easing = motion.easeStandard)
+      val spec = motion.expressiveFastSpatial
       launch { thumbX.animateTo(x.toFloat(), spec) }
       thumbWidth.animateTo(width.toFloat(), spec)
     }
@@ -172,7 +172,7 @@ private fun Segment(
   val focus = rememberFocusVisibility()
   val ink by animateColorAsState(
     targetValue = if (selected || hovered) colors.textPrimary else colors.textSecondary,
-    animationSpec = tween(KetchTheme.motion.micro),
+    animationSpec = KetchTheme.motion.expressiveColor,
   )
   val body = @Composable { bodyModifier: Modifier ->
     Row(
