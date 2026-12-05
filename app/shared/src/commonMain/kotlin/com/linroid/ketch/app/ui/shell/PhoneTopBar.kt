@@ -1,7 +1,6 @@
 package com.linroid.ketch.app.ui.shell
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -166,18 +165,12 @@ internal val LocalPhoneChrome = staticCompositionLocalOf<PhoneChromeState?> { nu
 /** Lays [content] out under the window's top, moved up by [chrome]'s offset and clipped. */
 @Composable
 internal fun CollapsingBar(chrome: PhoneChromeState, content: @Composable () -> Unit) {
-  val motion = KetchTheme.motion
-  val smoothOffset by animateFloatAsState(
-    targetValue = chrome.heightOffset,
-    animationSpec = motion.expressiveFastSpatial,
-    label = "phone_top_bar_collapse",
-  )
   Box(
     Modifier
       .clipToBounds()
       .layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        val offset = smoothOffset.roundToInt().coerceIn(-placeable.height, 0)
+        val offset = chrome.heightOffset.roundToInt().coerceIn(-placeable.height, 0)
         layout(placeable.width, placeable.height + offset) { placeable.place(0, offset) }
       },
   ) {

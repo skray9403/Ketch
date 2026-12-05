@@ -1,14 +1,16 @@
 package com.linroid.ketch.app.components
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
@@ -17,16 +19,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.theme.KetchMotion
 import com.linroid.ketch.app.theme.KetchTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Position of an item inside an Android 16 Material 3 Expressive segmented card group. */
 internal enum class SegmentedPosition {
@@ -96,22 +105,88 @@ internal fun rememberExpressiveButtonShape(
 }
 
 /**
- * Tactile Material 3 Expressive spring scale on press, respecting `reduceMotion`.
+ * Tactile Material 3 Expressive spring scale on press implemented as a zero-recomposition
+ * [Modifier.Node] (`LayoutModifierNode` + `placeWithLayer`), deferring animation reads purely
+ * into the graphics layer phase.
  */
 internal fun Modifier.expressivePressScale(
   interactions: MutableInteractionSource,
   pressedScale: Float = 0.97f,
-): Modifier = composed {
-  val pressed by interactions.collectIsPressedAsState()
-  val motion = KetchTheme.motion
-  val scale by animateFloatAsState(
-    targetValue = if (pressed && !motion.reduced) pressedScale else 1f,
-    animationSpec = motion.expressiveFastSpatial,
-    label = "expressive_press_scale",
-  )
-  graphicsLayer {
-    scaleX = scale
-    scaleY = scale
+): Modifier = this then ExpressivePressScaleElement(interactions, pressedScale)
+
+private data class ExpressivePressScaleElement(
+  val interactions: MutableInteractionSource,
+  val pressedScale: Float,
+) : ModifierNodeElement<ExpressivePressScaleNode>() {
+  override fun create(): ExpressivePressScaleNode =
+    ExpressivePressScaleNode(interactions, pressedScale)
+
+  override fun update(node: ExpressivePressScaleNode) {
+    node.update(interactions, pressedScale)
+  }
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "expressivePressScale"
+    properties["pressedScale"] = pressedScale
+  }
+}
+
+private class ExpressivePressScaleNode(
+  private var interactions: MutableInteractionSource,
+  private var pressedScale: Float,
+) : Modifier.Node(), LayoutModifierNode {
+  private val scale = Animatable(1f)
+  private var collectJob: Job? = null
+  private val pressSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 800f)
+
+  override fun onAttach() {
+    startCollecting()
+  }
+
+  override fun onDetach() {
+    collectJob?.cancel()
+    collectJob = null
+  }
+
+  fun update(newInteractions: MutableInteractionSource, newPressedScale: Float) {
+    pressedScale = newPressedScale
+    if (interactions !== newInteractions) {
+      interactions = newInteractions
+      if (isAttached) {
+        startCollecting()
+      }
+    }
+  }
+
+  private fun startCollecting() {
+    collectJob?.cancel()
+    collectJob = coroutineScope.launch {
+      var activePresses = 0
+      interactions.interactions.collect { interaction ->
+        when (interaction) {
+          is PressInteraction.Press -> activePresses++
+          is PressInteraction.Release, is PressInteraction.Cancel -> {
+            activePresses = (activePresses - 1).coerceAtLeast(0)
+          }
+        }
+        val target = if (activePresses > 0) pressedScale else 1f
+        launch { scale.animateTo(target, pressSpring) }
+      }
+    }
+  }
+
+  override fun MeasureScope.measure(
+    measurable: Measurable,
+    constraints: Constraints,
+  ): MeasureResult {
+    val placeable = measurable.measure(constraints)
+    return layout(placeable.width, placeable.height) {
+      placeable.placeWithLayer(0, 0) {
+        val s = scale.value
+        scaleX = s
+        scaleY = s
+      }
+    }
   }
 }
 

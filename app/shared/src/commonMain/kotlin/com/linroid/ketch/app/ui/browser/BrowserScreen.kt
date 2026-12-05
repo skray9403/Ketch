@@ -725,7 +725,7 @@ internal fun BrowserScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.s2),
             modifier = Modifier.fillMaxWidth(),
           ) {
-            items(controller.detectedMedia, key = { it.url }) { media ->
+            items(controller.detectedMedia, key = { it.url }, contentType = { it.kind }) { media ->
               val isChecked = media.url in selectedUrls
               Card(
                 onClick = {
@@ -835,7 +835,7 @@ internal fun BrowserScreen(
           verticalArrangement = Arrangement.spacedBy(spacing.s2),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          items(controller.tabs, key = { it.id }) { tab ->
+          items(controller.tabs, key = { it.id }, contentType = { "tab" }) { tab ->
             val isActive = tab.id == controller.activeTabId
             val title = tab.title.ifBlank {
               if (tab.url.isNotBlank()) displayHostOrUrl(tab.url)

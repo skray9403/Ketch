@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,6 +117,7 @@ class MainActivity : ComponentActivity() {
       handleIntent(intent)
     }
     setContent {
+      ReportDrawnWhen { model.service != null && model.controller != null }
       val svc = model.service
       val controller = model.controller
       if (svc == null || controller == null) {

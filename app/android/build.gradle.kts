@@ -69,9 +69,7 @@ android {
         getDefaultProguardFile("proguard-android-optimize.txt"),
         rootDir.resolve("app/proguard-rules.pro"),
       )
-      signingConfigs.findByName("release")?.let {
-        signingConfig = it
-      }
+      signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
     }
   }
 
@@ -153,5 +151,6 @@ dependencies {
   implementation(libs.dnssd)
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.profileinstaller)
   debugImplementation(libs.compose.uiTooling)
 }

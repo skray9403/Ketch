@@ -186,6 +186,10 @@ val aliasComposeResources = tasks.register<Sync>("aliasComposeResources") {
   into(composeResourcesWithAliases)
 }
 
+composeCompiler {
+  stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_stability.conf"))
+}
+
 compose.resources {
   customDirectory(
     sourceSetName = "commonMain",
