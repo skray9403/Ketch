@@ -1,56 +1,34 @@
 package com.linroid.ketch.app.ui.shell
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.linroid.ketch.app.components.focusRing
-import com.linroid.ketch.app.components.rememberFocusVisibility
-import com.linroid.ketch.app.components.rememberInteractionOverlay
-import com.linroid.ketch.app.components.rememberPressScale
-import com.linroid.ketch.app.components.trackFocusVisibility
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.theme.KetchElevationLevel
 import com.linroid.ketch.app.theme.KetchTheme
-import com.linroid.ketch.app.theme.ketchSurface
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.action_add
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The phone's Add button at the bottom end, which shrinks from "+ Add" to a round 56 dp button
- * once the list scrolls down. A long press adds the link on the clipboard at once.
+ * Off-the-shelf Material 3 Expressive ExtendedFloatingActionButton at the bottom end.
+ * Shrinks to a squircle FAB when the list scrolls down; long-press adds the clipboard link at once.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -61,51 +39,33 @@ internal fun AddFab(
   modifier: Modifier = Modifier,
 ) {
   val colors = KetchTheme.colors
-  val spacing = KetchTheme.spacing
-  val motion = KetchTheme.motion
-  val shape = KetchTheme.shapes.fab
-  val interactions = remember { MutableInteractionSource() }
-  val overlay = rememberInteractionOverlay(interactions)
-  val scale = rememberPressScale(interactions)
-  val focus = rememberFocusVisibility()
   val label = stringResource(Res.string.action_add)
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    modifier = modifier
-      .focusRing(focus.visible, shape, colors.focusRing)
-      .graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-      }
-      .heightIn(min = FabSize)
-      .widthIn(min = FabSize)
-      .ketchSurface(KetchElevationLevel.E3, shape, colors.accent)
-      .background(overlay, shape)
-      .trackFocusVisibility(focus)
-      .combinedClickable(
-        interactionSource = interactions,
-        indication = null,
-        role = Role.Button,
-        onClickLabel = KetchCommands.Add.label.resolve(),
-        onLongClickLabel = KetchCommands.AddClipboardLink.label.resolve(),
-        onLongClick = onLongClick,
-        onClick = onClick,
-      )
-      .semantics { contentDescription = label }
-      .padding(horizontal = spacing.s4),
+  val interactions = remember { MutableInteractionSource() }
+  Box(
+    modifier = modifier.combinedClickable(
+      interactionSource = interactions,
+      indication = null,
+      role = Role.Button,
+      onClickLabel = KetchCommands.Add.label.resolve(),
+      onLongClickLabel = KetchCommands.AddClipboardLink.label.resolve(),
+      onLongClick = onLongClick,
+      onClick = onClick,
+    ),
   ) {
-    KetchIconImage(KetchIcon.Plus, size = GlyphLarge, tint = colors.onAccent)
-    AnimatedVisibility(
-      visible = expanded,
-      enter = expandHorizontally(motion.expressiveIntSize) + fadeIn(motion.expressiveFastEffects),
-      exit = shrinkHorizontally(motion.expressiveIntSize) + fadeOut(motion.expressiveFastEffects),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(spacing.s3))
+    ExtendedFloatingActionButton(
+      expanded = expanded,
+      onClick = onClick,
+      shape = KetchTheme.shapes.fab,
+      containerColor = colors.accent,
+      contentColor = colors.onAccent,
+      interactionSource = interactions,
+      icon = {
+        KetchIconImage(KetchIcon.Plus, size = GlyphLarge, tint = colors.onAccent)
+      },
+      text = {
         Text(text = label, style = KetchTheme.typography.label, color = colors.onAccent)
-        Spacer(Modifier.width(spacing.s1))
-      }
-    }
+      },
+    )
   }
 }
 
@@ -125,5 +85,4 @@ internal fun Modifier.onSecondaryPress(onPress: () -> Unit): Modifier = composed
   }
 }
 
-private val FabSize = 60.dp
 private val GlyphLarge = 24.dp

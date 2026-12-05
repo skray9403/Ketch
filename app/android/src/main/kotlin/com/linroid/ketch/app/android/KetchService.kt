@@ -212,10 +212,9 @@ class KetchService : Service() {
         instanceId = instanceId,
         embeddedFactory = {
           val connectivityManager = getSystemService(ConnectivityManager::class.java)
-          val httpEngine = when (config.httpEngine) {
-            HttpEngineBackend.Adm -> AdmHttpEngine.withNetworkInterfaces(connectivityManager)
-            HttpEngineBackend.Ktor -> KtorHttpEngine.withNetworkInterfaces(connectivityManager)
-          }
+          // Unified Android HTTP engine: ADM transport (cookies, redirects, ranged probe, network binding)
+          // wired into Ketch's full multi-segment download pipeline.
+          val httpEngine = AdmHttpEngine.withNetworkInterfaces(connectivityManager)
           Ketch(
             httpEngine = httpEngine,
             taskStore = taskStore,

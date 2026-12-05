@@ -34,14 +34,35 @@ internal class RangeSupportDetector(
       log.d { "HEAD failed (${e.describeCauses()}), probing ${redactUrl(url)} with a ranged GET" }
       probe(url, headers, e)
     }
-    log.i {
-      "Server info: contentLength=${serverInfo.contentLength}, " +
-        "acceptRanges=${serverInfo.acceptRanges}, " +
-        "supportsResume=${serverInfo.supportsResume}, " +
-        "etag=${serverInfo.etag}, " +
-        "lastModified=${serverInfo.lastModified}"
+    val resolved = if (!serverInfo.acceptRanges) {
+      log.d { "HEAD omitted Accept-Ranges: bytes, probing ${redactUrl(url)} with a ranged GET" }
+      try {
+        val probed = watchdog.watch { httpEngine.probe(url, headers) }
+        if (probed.acceptRanges) {
+          probed.copy(
+            contentLength = probed.contentLength ?: serverInfo.contentLength,
+            etag = probed.etag ?: serverInfo.etag,
+            lastModified = probed.lastModified ?: serverInfo.lastModified,
+            contentDisposition = probed.contentDisposition ?: serverInfo.contentDisposition,
+            contentType = probed.contentType ?: serverInfo.contentType,
+          )
+        } else {
+          serverInfo
+        }
+      } catch (_: Throwable) {
+        serverInfo
+      }
+    } else {
+      serverInfo
     }
-    return serverInfo
+    log.i {
+      "Server info: contentLength=${resolved.contentLength}, " +
+        "acceptRanges=${resolved.acceptRanges}, " +
+        "supportsResume=${resolved.supportsResume}, " +
+        "etag=${resolved.etag}, " +
+        "lastModified=${resolved.lastModified}"
+    }
+    return resolved
   }
 
   /**

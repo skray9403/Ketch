@@ -50,7 +50,7 @@ data class DownloadConfig(
   val bufferSize: Int = 8 * 1024,
   val speedLimit: SpeedLimit = SpeedLimit.Unlimited,
   val maxConcurrentDownloads: Int = 4,
-  val maxConnectionsPerDownload: Int = 4,
+  val maxConnectionsPerDownload: Int = 8,
   val maxConnectionsPerHost: Int = 16,
   val proxy: Proxy = Proxy.System,
   val categories: List<DownloadCategory> = emptyList(),

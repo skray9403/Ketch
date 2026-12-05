@@ -126,7 +126,6 @@ fun NetworkSettings(state: AppState, device: InstanceEntry) {
   }
   ProxySettings(state, device)
   if (device is EmbeddedInstance) {
-    HttpEngineGroup(state)
   }
 }
 
