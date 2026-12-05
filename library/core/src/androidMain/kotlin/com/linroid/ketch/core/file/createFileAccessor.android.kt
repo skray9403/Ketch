@@ -12,17 +12,18 @@ import kotlinx.coroutines.CoroutineDispatcher
  *
  * For content URIs (e.g. `content://...`), a [ContentUriFileAccessor]
  * backed by the Android [ContentResolver][android.content.ContentResolver]
- * is returned. For regular file paths, a [PathFileAccessor] is used.
+ * is returned. For regular file paths, a lock-free positional
+ * [FileChannelFileAccessor] is used.
  */
 actual fun createFileAccessor(
   path: String,
   ioDispatcher: CoroutineDispatcher,
 ): FileAccessor {
   // A URI scheme requires a colon. Keep ordinary paths independent of Android APIs.
-  if (':' !in path) return PathFileAccessor(path, ioDispatcher)
+  if (':' !in path) return FileChannelFileAccessor(path, ioDispatcher)
   val uri = Uri.parse(path)
   return if (uri.isRelative) {
-    PathFileAccessor(path, ioDispatcher)
+    FileChannelFileAccessor(path, ioDispatcher)
   } else {
     ContentUriFileAccessor(AndroidContext.get(), uri, ioDispatcher)
   }

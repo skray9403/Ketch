@@ -6,5 +6,5 @@ actual fun createFileAccessor(
   path: String,
   ioDispatcher: CoroutineDispatcher,
 ): FileAccessor {
-  return PathFileAccessor(path, ioDispatcher)
+  return FileChannelFileAccessor(path, ioDispatcher)
 }

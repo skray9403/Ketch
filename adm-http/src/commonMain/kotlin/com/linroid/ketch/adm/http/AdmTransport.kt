@@ -48,7 +48,7 @@ interface AdmResponseBody {
   fun close()
 
   companion object {
-    const val DEFAULT_CHUNK_SIZE: Int = 8192
+    const val DEFAULT_CHUNK_SIZE: Int = 65_536
 
     fun fromBytes(bytes: ByteArray): AdmResponseBody = ByteArrayResponseBody(bytes)
 

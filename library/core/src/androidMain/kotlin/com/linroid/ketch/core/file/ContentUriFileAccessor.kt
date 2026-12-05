@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.system.ErrnoException
 import android.system.Os
-import android.system.OsConstants
 import com.linroid.ketch.api.log.KetchLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -14,19 +13,18 @@ import java.io.IOException
 /**
  * [FileAccessor] for Android content URIs (e.g. SAF documents).
  *
- * Uses [Os.lseek] + [Os.write] for random-access writes and
- * [Os.fstat] for file size. No `DocumentFile` dependency.
+ * Uses atomic positional [Os.pwrite] and [Os.pread] so multiple download segments can write
+ * concurrently without contending on a single-threaded `lseek` lock. No `DocumentFile` dependency.
  *
  * @param dispatcher dispatcher for blocking I/O operations
  */
 internal class ContentUriFileAccessor(
   private val context: Context,
   private val uri: Uri,
-  dispatcher: CoroutineDispatcher,
+  private val dispatcher: CoroutineDispatcher,
 ) : FileAccessor {
 
   private val log = KetchLogger("FileAccessor")
-  private val dispatcher = dispatcher.limitedParallelism(1)
 
   private val pfd = context.contentResolver.openFileDescriptor(uri, "rw")
   private val fileDescriptor = pfd?.fileDescriptor
@@ -40,18 +38,21 @@ internal class ContentUriFileAccessor(
   }
 
   override suspend fun writeAt(offset: Long, data: ByteArray) {
+    if (data.isEmpty()) return
     withContext(dispatcher) {
-      Os.lseek(fileDescriptor, offset, OsConstants.SEEK_SET)
-      if (data.isEmpty()) return@withContext
-
       var byteOffset = 0
       var byteCount = data.size
+      var fileOffset = offset
       try {
         while (byteCount > 0) {
           val bytesWritten =
-            Os.write(fileDescriptor, data, byteOffset, byteCount)
+            Os.pwrite(fileDescriptor, data, byteOffset, byteCount, fileOffset)
+          if (bytesWritten <= 0) {
+            throw IOException("Os.pwrite returned $bytesWritten at offset $fileOffset")
+          }
           byteCount -= bytesWritten
           byteOffset += bytesWritten
+          fileOffset += bytesWritten
         }
       } catch (e: ErrnoException) {
         throw IOException(e.message).apply { initCause(e) }

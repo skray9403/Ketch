@@ -24,12 +24,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 data class UrlConnectionTransportConfig(
   val connectTimeoutMs: Int = 15_000,
   val readTimeoutMs: Int = 30_000,
-  val streamBufferSize: Int = 16_384,
+  val streamBufferSize: Int = 262_144,
+  val coalesceWindowMs: Long = 20L,
 ) {
   init {
     require(connectTimeoutMs > 0) { "connectTimeoutMs must be positive: $connectTimeoutMs" }
     require(readTimeoutMs > 0) { "readTimeoutMs must be positive: $readTimeoutMs" }
     require(streamBufferSize > 0) { "streamBufferSize must be positive: $streamBufferSize" }
+    require(coalesceWindowMs >= 0L) { "coalesceWindowMs must be non-negative: $coalesceWindowMs" }
   }
 }
 
@@ -136,50 +138,70 @@ class UrlConnectionAdmTransport(
     request: AdmRequest,
     range: LongRange?,
     onData: suspend (ByteArray) -> Unit,
-  ): AdmResponse {
-    val conn = withContext(ioDispatcher) {
-      try {
-        openConnection(request, range = range)
+  ): AdmResponse = withContext(ioDispatcher) {
+    val conn = try {
+      openConnection(request, range = range)
+    } catch (e: IOException) {
+      throw KetchError.Network(cause = e)
+    }
+    var drainedCleanly = false
+    try {
+      val (status, headers) = try {
+        sendBodyIfPresent(conn, request.body)
+        conn.responseCode to extractHeaders(conn)
       } catch (e: IOException) {
         throw KetchError.Network(cause = e)
-      }
-    }
-    try {
-      val (status, headers) = withContext(ioDispatcher) {
-        try {
-          sendBodyIfPresent(conn, request.body)
-          conn.responseCode to extractHeaders(conn)
-        } catch (e: IOException) {
-          throw KetchError.Network(cause = e)
-        }
       }
 
       val response = AdmResponse(status = status, headers = headers, url = request.url)
       if (isRedirectStatus(status)) {
-        return response
+        return@withContext response
       }
 
       when (status) {
         in 200..299 -> {
-          val input = withContext(ioDispatcher) { selectStream(conn, status) }
+          val input = selectStream(conn, status)
           if (input != null) {
             val buffer = ByteArray(config.streamBufferSize)
-            while (true) {
-              currentCoroutineContext().ensureActive()
-              val read = withContext(ioDispatcher) {
-                try {
-                  input.read(buffer)
+            val coalesceWindowNs = config.coalesceWindowMs * 1_000_000L
+            var filled = 0
+            var firstByteNs = 0L
+            input.use { stream ->
+              while (true) {
+                currentCoroutineContext().ensureActive()
+                val read = try {
+                  stream.read(buffer, filled, buffer.size - filled)
                 } catch (e: IOException) {
                   throw KetchError.Network(cause = e)
                 }
-              }
-              if (read < 0) break
-              if (read > 0) {
-                onData(buffer.copyOf(read))
+                if (read < 0) {
+                  if (filled > 0) {
+                    onData(buffer.copyOf(filled))
+                    filled = 0
+                  }
+                  drainedCleanly = true
+                  break
+                }
+                if (read > 0) {
+                  if (filled == 0 && coalesceWindowNs > 0L) {
+                    firstByteNs = System.nanoTime()
+                  }
+                  filled += read
+                  val shouldFlush =
+                    filled >= buffer.size ||
+                      coalesceWindowNs == 0L ||
+                      (System.nanoTime() - firstByteNs) >= coalesceWindowNs
+                  if (shouldFlush) {
+                    onData(buffer.copyOf(filled))
+                    filled = 0
+                  }
+                }
               }
             }
+          } else {
+            drainedCleanly = true
           }
-          return response
+          return@withContext response
         }
         416 -> throw AdmProbe.build416Error(response)
         429 -> throw AdmProbe.build429Error(response)
@@ -194,7 +216,10 @@ class UrlConnectionAdmTransport(
         }
       }
     } finally {
-      withContext(ioDispatcher) {
+      // Only tear down the underlying socket when the stream was aborted/errored.
+      // Closing a cleanly drained InputStream returns the TCP/TLS socket to the
+      // keep-alive pool so subsequent segment/tail-steal requests skip TLS handshakes.
+      if (!drainedCleanly) {
         runCatching { conn.disconnect() }
       }
     }
@@ -211,14 +236,24 @@ class UrlConnectionAdmTransport(
     conn.requestMethod = request.method.uppercase()
 
     var hasProxyAuth = false
+    var hasAcceptEncoding = false
     for ((name, value) in request.headers) {
       if (name.equals("proxy-authorization", ignoreCase = true)) {
         hasProxyAuth = true
+      }
+      if (name.equals("accept-encoding", ignoreCase = true)) {
+        hasAcceptEncoding = true
       }
       if (range != null && name.equals("range", ignoreCase = true)) {
         continue
       }
       conn.addRequestProperty(name, value)
+    }
+
+    if (!hasAcceptEncoding) {
+      // Prevent Android/JVM HttpURLConnection from injecting Accept-Encoding: gzip,
+      // which can force on-the-fly compression or break clean byte-range streaming.
+      conn.setRequestProperty("Accept-Encoding", "identity")
     }
 
     if (range != null) {
@@ -326,6 +361,19 @@ class UrlConnectionAdmTransport(
     status == 301 || status == 302 || status == 303 || status == 307 || status == 308
 
   companion object {
+    init {
+      // Raise Android/JVM HttpURLConnection's default 5-connection-per-host pool limit
+      // so 8–16 concurrent download segments and tail-steals reuse warm TLS connections.
+      runCatching {
+        if (System.getProperty("http.maxConnections") == null) {
+          System.setProperty("http.maxConnections", "32")
+        }
+        if (System.getProperty("http.keepAlive") == null) {
+          System.setProperty("http.keepAlive", "true")
+        }
+      }
+    }
+
     private const val BASE64_ALPHABET =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -356,17 +404,17 @@ private class InputStreamResponseBody(
   private val ioDispatcher: CoroutineDispatcher,
 ) : AdmResponseBody {
   private val closed = AtomicBoolean(false)
+  private var reusableBuf: ByteArray? = null
 
   override suspend fun readChunk(maxBytes: Int): ByteArray? {
     if (closed.get() || maxBytes <= 0) return null
     return withContext(ioDispatcher) {
       if (closed.get()) return@withContext null
       try {
-        val buf = ByteArray(maxBytes)
+        val buf = reusableBuf?.takeIf { it.size == maxBytes } ?: ByteArray(maxBytes).also { reusableBuf = it }
         val n = input.read(buf)
         when {
           n < 0 -> null
-          n == buf.size -> buf
           else -> buf.copyOf(n)
         }
       } catch (e: IOException) {
@@ -377,6 +425,7 @@ private class InputStreamResponseBody(
 
   override fun close() {
     if (closed.compareAndSet(false, true)) {
+      reusableBuf = null
       runCatching { input.close() }
       runCatching { conn.disconnect() }
     }
