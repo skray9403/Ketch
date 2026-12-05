@@ -52,7 +52,6 @@ internal fun PhoneBottomBar(
     unselectedTextColor = colors.textSecondary,
   )
   Column(modifier.fillMaxWidth()) {
-    Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
     NavigationBar(
       containerColor = colors.surface,
       contentColor = colors.textPrimary,

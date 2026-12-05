@@ -127,7 +127,7 @@ fun SettingsGroup(
         KetchEyebrow(
           text = title.orEmpty(),
           modifier = Modifier.weight(1f),
-          color = colors.textSecondary,
+          color = colors.accentText,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -140,10 +140,9 @@ fun SettingsGroup(
         .ketchSurface(
           level = KetchElevationLevel.E0,
           shape = KetchTheme.shapes.card,
-          fill = colors.divider,
-          border = colors.hairline,
+          fill = colors.canvas,
         ),
-      verticalArrangement = Arrangement.spacedBy(HairlineWidth),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
       content = content,
     )
     if (footer != null) {

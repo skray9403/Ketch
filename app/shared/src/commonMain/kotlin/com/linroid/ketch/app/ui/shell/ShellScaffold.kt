@@ -124,9 +124,9 @@ internal fun PhoneScaffold(
   val topInsets = safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
   val density = LocalDensity.current
   var barHeight by remember { mutableStateOf(0.dp) }
-  Column(modifier.fillMaxSize().background(colors.surface)) {
+  Column(modifier.fillMaxSize().background(colors.canvas)) {
     // The wash fades out by the bar's bottom edge, so the list below meets it without a seam.
-    Box(Modifier.phoneWash(colors).windowInsetsPadding(topInsets)) {
+    Box(Modifier.background(colors.canvas).windowInsetsPadding(topInsets)) {
       CollapsingBar(chrome) { topBar() }
     }
     banners()

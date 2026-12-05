@@ -19,7 +19,7 @@ android {
   compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
   defaultConfig {
-    applicationId = "com.linroid.ketch.app"
+    applicationId = "com.linroid.ketch.app.expressive"
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk = libs.versions.android.targetSdk.get().toInt()
     versionName = providers.gradleProperty("VERSION_NAME").get()

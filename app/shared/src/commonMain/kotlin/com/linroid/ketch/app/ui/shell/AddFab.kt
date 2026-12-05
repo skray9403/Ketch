@@ -63,7 +63,7 @@ internal fun AddFab(
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   val motion = KetchTheme.motion
-  val shape = KetchTheme.shapes.full
+  val shape = KetchTheme.shapes.fab
   val interactions = remember { MutableInteractionSource() }
   val overlay = rememberInteractionOverlay(interactions)
   val scale = rememberPressScale(interactions)
@@ -97,8 +97,8 @@ internal fun AddFab(
     KetchIconImage(KetchIcon.Plus, size = GlyphLarge, tint = colors.onAccent)
     AnimatedVisibility(
       visible = expanded,
-      enter = expandHorizontally(tween(motion.short)) + fadeIn(tween(motion.short)),
-      exit = shrinkHorizontally(tween(motion.short)) + fadeOut(tween(motion.short)),
+      enter = expandHorizontally(motion.expressiveIntSize) + fadeIn(motion.expressiveFastEffects),
+      exit = shrinkHorizontally(motion.expressiveIntSize) + fadeOut(motion.expressiveFastEffects),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(spacing.s3))
@@ -125,5 +125,5 @@ internal fun Modifier.onSecondaryPress(onPress: () -> Unit): Modifier = composed
   }
 }
 
-private val FabSize = 56.dp
+private val FabSize = 60.dp
 private val GlyphLarge = 24.dp

@@ -7,27 +7,28 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.dp
 
 /**
- * Corner radii. A shape nested in another uses the outer radius minus the inset: a row
- * highlight inset 4 dp in the r16 card uses r12.
+ * Corner radii tuned to 1st-party Google Material 3 Expressive geometry (Android 16/17).
  *
- * @property xs 4 dp: lanes, progress tracks and the inner focus ring.
- * @property sm 8 dp: compact inputs, icon buttons, tooltips and sidebar items.
- * @property md 12 dp: menus, popovers, toasts, comfortable inputs and problem cards.
- * @property lg 16 dp: the content card, the inspector, device cards and settings groups.
- * @property xl 20 dp: dialogs, the intake sheet and the command palette.
- * @property xxl 28 dp: the top corners of bottom sheets.
- * @property full pill: buttons, chips, segmented controls, tabs, pennants and the FAB.
+ * @property xs 4 dp: segmented inner corners, progress tracks and the inner focus ring.
+ * @property sm 12 dp: compact inputs, icon buttons, tooltips and sidebar items.
+ * @property md 16 dp: menus, popovers, toasts, comfortable inputs and problem cards.
+ * @property lg 24 dp: grouped cards, content cards, inspector, device cards and settings groups.
+ * @property xl 28 dp: dialogs, the intake sheet and the command palette.
+ * @property xxl 32 dp: the top corners of bottom sheets.
+ * @property full pill: buttons, chips, segmented controls, tabs and pennants.
+ * @property fab 18 dp: M3 Expressive squircle floating action button.
  * @property textField inputs: [sm] when compact, [md] when comfortable.
  */
 @Immutable
 data class KetchShapes(
   val xs: CornerBasedShape = RoundedCornerShape(4.dp),
-  val sm: CornerBasedShape = RoundedCornerShape(8.dp),
-  val md: CornerBasedShape = RoundedCornerShape(12.dp),
-  val lg: CornerBasedShape = RoundedCornerShape(16.dp),
-  val xl: CornerBasedShape = RoundedCornerShape(20.dp),
-  val xxl: CornerBasedShape = RoundedCornerShape(28.dp),
+  val sm: CornerBasedShape = RoundedCornerShape(12.dp),
+  val md: CornerBasedShape = RoundedCornerShape(16.dp),
+  val lg: CornerBasedShape = RoundedCornerShape(24.dp),
+  val xl: CornerBasedShape = RoundedCornerShape(28.dp),
+  val xxl: CornerBasedShape = RoundedCornerShape(32.dp),
   val full: CornerBasedShape = RoundedCornerShape(percent = 50),
+  val fab: CornerBasedShape = RoundedCornerShape(18.dp),
   val textField: CornerBasedShape = sm,
 ) {
   /** Buttons. */
@@ -35,6 +36,17 @@ data class KetchShapes(
 
   /** Cards. */
   val card: CornerBasedShape get() = lg
+
+  /** First item in a grouped M3 Expressive card list. */
+  val groupedTop: CornerBasedShape =
+    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+
+  /** Middle item in a grouped M3 Expressive card list. */
+  val groupedMiddle: CornerBasedShape get() = xs
+
+  /** Last item in a grouped M3 Expressive card list. */
+  val groupedBottom: CornerBasedShape =
+    RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
 
   /** Dialogs. */
   val dialog: CornerBasedShape get() = xl
@@ -49,10 +61,10 @@ data class KetchShapes(
   val badge: CornerBasedShape get() = full
 
   /** Progress tracks and lanes. */
-  val progressBar: CornerBasedShape get() = xs
+  val progressBar: CornerBasedShape get() = full
 
   /** Sidebar items. */
-  val sidebarItem: CornerBasedShape get() = sm
+  val sidebarItem: CornerBasedShape get() = full
 
   /** Bottom sheets, rounded at the top only. */
   val sheetTop: CornerBasedShape =

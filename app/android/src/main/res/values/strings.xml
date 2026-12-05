@@ -4,10 +4,10 @@
   apostrophes as \'. See docs/development/localization.md.
 -->
 <resources>
-  <string name="app_name" translatable="false">Ketch</string>
+  <string name="app_name" translatable="false">Ketch Expressive</string>
 
   <!-- Shown in the text selection menu of other apps: downloads the links in the selection. -->
-  <string name="process_text_label">Download with Ketch</string>
+  <string name="process_text_label">Download with Ketch Expressive</string>
   <!-- Shown when text shared with Ketch holds no link. -->
   <string name="quick_add_no_link">No link to download</string>
 

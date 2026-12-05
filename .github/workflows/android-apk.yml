@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - codex/ketch-http-engine-implementation
+      - feat/m3-expressive-ui
       - main
 
 permissions:
@@ -43,6 +44,6 @@ jobs:
       - name: Upload Android Debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: ketch-android-debug-apk
+          name: ketch-expressive-android-debug-apk
           path: build/apk-artifact/*.apk
           retention-days: 14

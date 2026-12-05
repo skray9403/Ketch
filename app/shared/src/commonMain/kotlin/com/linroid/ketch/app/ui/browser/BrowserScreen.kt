@@ -125,8 +125,9 @@ internal fun BrowserScreen(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(colors.surface)
-        .padding(horizontal = spacing.s3, vertical = spacing.s2),
+        .padding(horizontal = spacing.s3, vertical = spacing.s2)
+        .background(colors.surface, KetchTheme.shapes.card)
+        .padding(horizontal = spacing.s2, vertical = spacing.s2),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(spacing.s1),
     ) {
@@ -186,17 +187,22 @@ internal fun BrowserScreen(
       enter = fadeIn(motion.expressiveEffects),
       exit = fadeOut(motion.expressiveFastEffects),
     ) {
-      Box(Modifier.fillMaxWidth().height(2.dp).background(colors.hairline)) {
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = spacing.s4)
+          .height(3.dp)
+          .background(colors.surfaceSunken, KetchTheme.shapes.progressBar),
+      ) {
         Box(
           Modifier
             .fillMaxWidth(controller.progress.coerceIn(0.08f, 1f))
-            .height(2.dp)
-            .background(colors.accent),
+            .height(3.dp)
+            .background(colors.accent, KetchTheme.shapes.progressBar),
         )
       }
     }
 
-    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
 
     if (controller.currentUrl.isEmpty()) {
       Column(

@@ -554,4 +554,4 @@ private fun SuggestionRow(icon: KetchIcon, text: String, detail: String?, onClic
 private val Whitespace = Regex("""\s+""")
 
 /** Height of the phone's top bar, without the status bar. */
-private val BarHeight: Dp = 64.dp
+private val BarHeight: Dp = 72.dp
