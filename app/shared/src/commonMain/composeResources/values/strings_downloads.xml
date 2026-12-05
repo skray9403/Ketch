@@ -149,7 +149,7 @@
   <!-- The launchpad shown before the first download. -->
   <string name="launchpad_title">No downloads yet</string>
   <string name="launchpad_subtitle">Paste a link, drop a file, or send one from your browser.</string>
-  <string name="launchpad_subtitle_phone">Paste a link, open a .torrent file, or add downloads from your computer.</string>
+  <string name="launchpad_subtitle_phone">Paste a link, open a .torrent file, or browse and tap any file, photo, or video.</string>
   <string name="launchpad_paste_title">Paste a link</string>
   <string name="launchpad_paste_download">Download it</string>
   <string name="launchpad_paste_maybe">There's a link on the clipboard.</string>

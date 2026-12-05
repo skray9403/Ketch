@@ -156,8 +156,9 @@ internal fun Launchpad(state: AppState, phone: Boolean, modifier: Modifier = Mod
         TorrentTile(state, phone, tile)
       }
       if (phone) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s3)) {
-          tiles(Modifier.fillMaxWidth())
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          PasteTile(state, phone = true, modifier = Modifier.fillMaxWidth(), shape = KetchTheme.shapes.groupedTop)
+          TorrentTile(state, phone = true, modifier = Modifier.fillMaxWidth(), shape = KetchTheme.shapes.groupedBottom)
         }
       } else {
         Row(
@@ -175,7 +176,7 @@ internal fun Launchpad(state: AppState, phone: Boolean, modifier: Modifier = Mod
 
 /** Tile 1: adds the link on the clipboard, read as each platform allows. */
 @Composable
-private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier) {
+private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg) {
   val clipboard = rememberSystemClipboard()
   val scope = rememberCoroutineScope()
   val clip = rememberClipboardLink(state, clipboard, skipOffered = false)
@@ -198,6 +199,7 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier) {
       onClick = { state.quickAdd(listOf(clip.url)) },
       modifier = modifier,
       compact = phone,
+      shape = shape,
     )
     ClipboardLink.Maybe -> LaunchTile(
       icon = KetchIcon.Link,
@@ -208,6 +210,7 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier) {
       onClick = paste,
       modifier = modifier,
       compact = phone,
+      shape = shape,
     )
     ClipboardLink.None -> LaunchTile(
       icon = KetchIcon.Link,
@@ -221,13 +224,14 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier) {
       onClick = { state.openIntake() },
       modifier = modifier,
       compact = phone,
+      shape = shape,
     )
   }
 }
 
 /** Tile 2: drop a link or `.torrent` file on the window, or pick a `.torrent` file. */
 @Composable
-private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier) {
+private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg) {
   val picker = rememberFilePicker()
   val scope = rememberCoroutineScope()
   LaunchTile(
@@ -253,6 +257,7 @@ private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier) {
     },
     modifier = modifier,
     compact = phone,
+    shape = shape,
   )
 }
 
@@ -330,10 +335,10 @@ private fun LaunchTile(
   hint: String? = null,
   action: String? = null,
   compact: Boolean = false,
+  shape: androidx.compose.ui.graphics.Shape = KetchTheme.shapes.lg,
 ) {
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
-  val shape = KetchTheme.shapes.lg
   val interactions = remember { MutableInteractionSource() }
   val overlay = rememberInteractionOverlay(interactions)
   val focus = rememberFocusVisibility()
@@ -342,7 +347,6 @@ private fun LaunchTile(
     .clip(shape)
     .background(colors.surface)
     .background(overlay)
-    .border(HairlineWidth, colors.hairline, shape)
     .ketchClickable(interactions, focus, onClick = onClick)
     .padding(spacing.s4)
   if (compact) {
@@ -419,8 +423,8 @@ private fun TileGlyph(icon: KetchIcon) {
   Box(
     contentAlignment = Alignment.Center,
     modifier = Modifier
-      .size(KetchTheme.spacing.s8)
-      .background(colors.accentSoft, KetchTheme.shapes.sm),
+      .size(40.dp)
+      .background(colors.accentSoft, KetchTheme.shapes.full),
   ) {
     KetchIconImage(icon, size = KetchTheme.density.controlGlyph, tint = colors.accentText)
   }

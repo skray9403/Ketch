@@ -24,6 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -458,27 +461,27 @@ internal fun SettingsList(
       .padding(horizontal = inset, vertical = spacing.s4),
     verticalArrangement = Arrangement.spacedBy(spacing.s4),
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s2),
-      // The back button lines up with the one on each page, its glyph at the page's edge.
-      modifier = if (onClose != null) {
-        Modifier.offset(x = -spacing.s2)
-      } else {
-        Modifier.padding(start = spacing.s1)
-      },
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s3)) {
       if (onClose != null) {
-        KetchIconButton(
-          icon = KetchIcon.ChevronLeft,
+        FilledTonalIconButton(
           onClick = onClose,
-          contentDescription = stringResource(Res.string.settings_close),
-        )
+          colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = colors.surface,
+            contentColor = colors.textPrimary,
+          ),
+        ) {
+          KetchIconImage(
+            icon = KetchIcon.ChevronLeft,
+            size = 20.dp,
+            tint = colors.textPrimary,
+          )
+        }
       }
       Text(
         text = stringResource(Res.string.settings_title),
-        style = KetchTheme.typography.pageTitle,
+        style = KetchTheme.typography.largeTitle,
         color = colors.textPrimary,
+        modifier = Modifier.padding(start = spacing.s1),
       )
     }
     search()
@@ -486,27 +489,72 @@ internal fun SettingsList(
       results()
       return@Column
     }
+    val shapes = KetchTheme.shapes
     for (section in SettingsSection.entries) {
       val pages = categories.filter { it.section == section }
       if (pages.isEmpty()) continue
-      SettingsGroup(
-        title = section.title.resolve(),
-        action = deviceChip.takeIf { section == SettingsSection.Device },
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.s2),
       ) {
-        pages.forEach { category ->
-          SettingsRow(
-            title = category.titleText.resolve(),
-            description = (summaries[category] ?: category.descriptionText).resolve(),
-            modifier = Modifier.clickable(role = Role.Button) { onOpen(category) },
-            leading = {
-              KetchHueTile(
-                icon = category.icon,
-                hue = category.hue,
-                size = KetchHueTileDefaults.Small,
-              )
-            },
-            trailing = { Chevron() },
-          )
+        KetchEyebrow(
+          text = section.title.resolve(),
+          color = colors.accentText,
+          modifier = Modifier.padding(start = spacing.s2),
+        )
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+          pages.forEachIndexed { index, category ->
+            val itemShape = when {
+              pages.size == 1 -> shapes.card
+              index == 0 -> shapes.groupedTop
+              index == pages.lastIndex -> shapes.groupedBottom
+              else -> shapes.groupedMiddle
+            }
+            Surface(
+              onClick = { onOpen(category) },
+              shape = itemShape,
+              color = colors.surface,
+              contentColor = colors.textPrimary,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = spacing.s4, vertical = spacing.s3),
+              ) {
+                KetchHueTile(
+                  icon = category.icon,
+                  hue = category.hue,
+                  size = KetchHueTileDefaults.Medium,
+                )
+                Column(
+                  modifier = Modifier.weight(1f),
+                  verticalArrangement = Arrangement.spacedBy(spacing.s0_5),
+                ) {
+                  Text(
+                    text = category.titleText.resolve(),
+                    style = KetchTheme.typography.bodyStrong,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = (summaries[category] ?: category.descriptionText).resolve(),
+                    style = KetchTheme.typography.caption,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                Chevron()
+              }
+            }
+          }
         }
       }
     }

@@ -55,7 +55,7 @@ internal fun AddFab(
     ExtendedFloatingActionButton(
       expanded = expanded,
       onClick = onClick,
-      shape = KetchTheme.shapes.fab,
+      shape = KetchTheme.shapes.full,
       containerColor = colors.accent,
       contentColor = colors.onAccent,
       interactionSource = interactions,

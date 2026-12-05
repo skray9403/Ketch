@@ -52,21 +52,13 @@ fun KetchHueTile(
 ) {
   val dark = KetchTheme.colors.isDark
   val tint = if (dark) hue.dark else hue.light
-  val shape = rememberTileShape(size)
-  val fill = remember(tint) {
-    Brush.linearGradient(listOf(tint.copy(alpha = TOP_ALPHA), tint.copy(alpha = BOTTOM_ALPHA)))
-  }
-  val highlightHeight = with(LocalDensity.current) { (size * HIGHLIGHT_SHARE).toPx() }
-  val highlight = remember(highlightHeight) {
-    Brush.verticalGradient(listOf(TopHighlight, Color.Transparent), endY = highlightHeight)
-  }
+  val shape = KetchTheme.shapes.full
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier
       .size(size)
       .clip(shape)
-      .background(fill)
-      .then(if (dark) Modifier else Modifier.border(1.dp, highlight, shape)),
+      .background(tint.copy(alpha = if (dark) 0.20f else 0.14f)),
   ) {
     KetchIconImage(icon, size = (size * GLYPH_SHARE).coerceAtLeast(MinGlyph), tint = tint)
   }

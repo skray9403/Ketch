@@ -138,10 +138,8 @@ private fun FieldFrame(
 ) {
   val colors = KetchTheme.colors
   val type = KetchTheme.typography
-  val shape = KetchTheme.shapes.textField
+  val shape = KetchTheme.shapes.full
   val errorText = error
-  // Read from the focus system, not the interactions: a field focused in the frame it appears
-  // in would emit its focus before anyone collects it.
   var focused by remember { mutableStateOf(false) }
   val hovered by interactions.collectIsHoveredAsState()
   val focusCallback by rememberUpdatedState(onFocusChange)
@@ -149,8 +147,8 @@ private fun FieldFrame(
     targetValue = when {
       error != null -> colors.status.failed.color
       focused -> colors.accent
-      hovered && enabled -> colors.textTertiary
-      else -> colors.borderStrong
+      hovered && enabled -> colors.hairline
+      else -> colors.surfaceSunken
     },
     animationSpec = tween(KetchTheme.motion.micro),
   )

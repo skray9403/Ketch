@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -203,19 +205,20 @@ internal fun PhoneTopBar(
     return
   }
   val spacing = KetchTheme.spacing
+  val colors = KetchTheme.colors
   Row(
     verticalAlignment = Alignment.CenterVertically,
-    // The pennant's ring lines up with the content's 16 dp edge, the ⋮ glyph with the other.
+    horizontalArrangement = Arrangement.spacedBy(spacing.s2),
     modifier = Modifier
       .fillMaxWidth()
       .height(BarHeight)
-      .padding(start = spacing.s4, end = spacing.s1),
+      .padding(horizontal = spacing.s4),
   ) {
     Column(Modifier.weight(1f)) {
       Text(
         text = shell.destination.label.resolve(),
-        style = KetchTheme.typography.pageTitle,
-        color = KetchTheme.colors.textPrimary,
+        style = KetchTheme.typography.largeTitle,
+        color = colors.textPrimary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -227,11 +230,15 @@ internal fun PhoneTopBar(
     if (actions != null) {
       actions()
     } else {
-      KetchIconButton(
-        icon = KetchIcon.Search,
+      FilledTonalIconButton(
         onClick = { shell.focusSearch() },
-        contentDescription = KetchCommands.Search.label.resolve(),
-      )
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+          containerColor = colors.surface,
+          contentColor = colors.textPrimary,
+        ),
+      ) {
+        KetchIconImage(KetchIcon.Search, size = 20.dp, tint = colors.textPrimary)
+      }
     }
     Overflow(shell, showsBottomBar, menu)
   }
@@ -305,11 +312,15 @@ private fun Overflow(
   var open by remember { mutableStateOf(false) }
   val counts = pulse.counts
   Box {
-    KetchIconButton(
-      icon = KetchIcon.More,
+    FilledTonalIconButton(
       onClick = { open = true },
-      contentDescription = stringResource(Res.string.shell_more),
-    )
+      colors = IconButtonDefaults.filledTonalIconButtonColors(
+        containerColor = KetchTheme.colors.surface,
+        contentColor = KetchTheme.colors.textPrimary,
+      ),
+    ) {
+      KetchIconImage(KetchIcon.More, size = 20.dp, tint = KetchTheme.colors.textPrimary)
+    }
     KetchMenu(expanded = open, onDismissRequest = { open = false }) {
       if (menu != null) {
         menu()
@@ -547,4 +558,4 @@ private fun SuggestionRow(icon: KetchIcon, text: String, detail: String?, onClic
 private val Whitespace = Regex("""\s+""")
 
 /** Height of the phone's top bar, without the status bar. */
-private val BarHeight: Dp = 72.dp
+private val BarHeight: Dp = 80.dp

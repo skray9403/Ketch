@@ -88,9 +88,10 @@ private fun KetchTokens(
   content: @Composable () -> Unit,
 ) {
   DensityHost(density) { resolvedDensity ->
-    val colors = remember(darkTheme, accent) {
+    val baseColors = remember(darkTheme, accent) {
       if (darkTheme) darkKetchColors(accent) else lightKetchColors(accent)
     }
+    val colors = platformDynamicKetchColors(darkTheme, baseColors)
     val typography = rememberKetchTypography(resolvedDensity)
     val shapes = remember(resolvedDensity) { ketchShapes(resolvedDensity) }
     val elevation = remember(darkTheme) { ketchElevation(darkTheme) }
