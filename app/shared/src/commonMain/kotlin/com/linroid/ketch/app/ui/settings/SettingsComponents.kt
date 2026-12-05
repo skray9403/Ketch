@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -142,7 +143,7 @@ fun SettingsGroup(
           shape = KetchTheme.shapes.card,
           fill = colors.canvas,
         ),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
+      verticalArrangement = Arrangement.spacedBy(3.dp),
       content = content,
     )
     if (footer != null) {
@@ -176,6 +177,7 @@ fun SettingsRow(
   val spacing = KetchTheme.spacing
   Column(
     modifier = modifier.settingsAnchor(title).fillMaxWidth()
+      .clip(KetchTheme.shapes.xs)
       .background(colors.surface)
       .heightIn(min = KetchTheme.density.iconButtonTarget + spacing.s4)
       .padding(horizontal = spacing.s4, vertical = spacing.s3),

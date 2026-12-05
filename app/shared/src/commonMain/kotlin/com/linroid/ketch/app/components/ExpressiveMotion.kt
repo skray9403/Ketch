@@ -126,7 +126,7 @@ internal fun ExpressiveTonalIconButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   iconSize: Dp = 20.dp,
-  containerColor: Color = KetchTheme.colors.surface,
+  containerColor: Color = KetchTheme.colors.surfaceRaised,
   contentColor: Color = KetchTheme.colors.textPrimary,
 ) {
   val interactions = remember { MutableInteractionSource() }

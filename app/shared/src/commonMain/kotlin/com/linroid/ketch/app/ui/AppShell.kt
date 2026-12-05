@@ -8,7 +8,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -543,10 +545,20 @@ private fun PhoneMainShell(
   val fabShown by remember(shell) {
     derivedStateOf { shell.chrome.collapsedFraction < FAB_HIDE_FRACTION }
   }
+  LaunchedEffect(appState.pendingBrowserUrl) {
+    if (appState.pendingBrowserUrl != null) {
+      shell.show(AppDestination.Browser)
+    }
+  }
+  val barMotion = KetchTheme.motion
   PhoneScaffold(
     chrome = shell.chrome,
     topBar = {
-      if (shell.destination != AppDestination.Browser) {
+      AnimatedVisibility(
+        visible = shell.destination != AppDestination.Browser,
+        enter = expandVertically(barMotion.expressiveIntSize) + fadeIn(barMotion.expressiveEffects),
+        exit = shrinkVertically(barMotion.expressiveIntSize) + fadeOut(barMotion.expressiveFastEffects),
+      ) {
         PhoneTopBar(
           shell = shell,
           showsBottomBar = showsBottomBar,

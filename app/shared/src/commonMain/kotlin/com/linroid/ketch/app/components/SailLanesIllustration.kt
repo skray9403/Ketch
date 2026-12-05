@@ -76,7 +76,7 @@ fun SailLanesIllustration(
         val hullSize = Size(HULL_WIDTH * unit, LANE_HEIGHT * unit)
         val (topLeft, topSize) = lanes.first()
         val ember = Brush.horizontalGradient(
-          colors = colors.brandEmber,
+          colors = listOf(colors.accent, colors.accent),
           startX = topLeft.x,
           endX = topLeft.x + topSize.width,
         )
@@ -95,7 +95,7 @@ fun SailLanesIllustration(
         onDrawBehind {
           // The glows fade out past the canvas, so they are drawn whole rather than cut square.
           drawGlow(accentGlow, accentCenter, ACCENT_GLOW_RADIUS * unit)
-          drawGlow(emberGlow, emberCenter, EMBER_GLOW_RADIUS * unit)
+          // Dynamic Color harmonized: skip clashing orange radial glow
           val now = time?.value
           val alpha = if (now == null) 1f else sailFillAlpha(now)
           lanes.forEachIndexed { i, (laneTopLeft, laneSize) ->

@@ -11,3 +11,6 @@ internal expect fun platformDynamicKetchColors(
   darkTheme: Boolean,
   fallback: KetchColors,
 ): KetchColors
+
+/** Whether the current platform actively uses system wallpaper Dynamic Color (Android 12+). */
+internal expect fun isDynamicColorActive(): Boolean

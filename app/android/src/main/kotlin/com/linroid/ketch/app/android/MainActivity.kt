@@ -193,6 +193,19 @@ class MainActivity : ComponentActivity() {
       notificationLink = link
       return
     }
+    if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+      val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+      if (shared.isNotEmpty()) {
+        val url = Regex("https?://\S+", RegexOption.IGNORE_CASE).find(shared)?.value ?: shared
+        if (com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(url)) {
+          ketchApplication.incoming.offerLink(url, LinkSource.OpenUrl)
+        } else {
+          model.controller?.state?.openInBrowser(url)
+            ?: ketchApplication.incoming.offerLink(url, LinkSource.OpenUrl)
+        }
+      }
+      return
+    }
     if (intent?.action != Intent.ACTION_VIEW) return
     val uri = intent.data ?: return
     when (uri.scheme?.lowercase()) {

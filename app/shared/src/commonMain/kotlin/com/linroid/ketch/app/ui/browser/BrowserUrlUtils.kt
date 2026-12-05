@@ -20,6 +20,8 @@ data class BrowserDownloadCapture(
   val mimeType: String? = null,
   val contentLength: Long = -1L,
   val headers: Map<String, String> = emptyMap(),
+  val subfolder: String? = null,
+  val posterUrl: String? = null,
 )
 
 /** Kind of media element detected on the current web page. */
@@ -33,6 +35,7 @@ internal data class BrowserMediaItem(
   val url: String,
   val kind: BrowserMediaKind,
   val fileName: String? = null,
+  val posterUrl: String? = null,
 )
 
 /** A single tab in the Chrome-style multi-tab browser. */
@@ -81,6 +84,12 @@ internal class BrowserController(initialUrl: String = "") {
     private set
   var tapMediaToDownload: Boolean by mutableStateOf(true)
     private set
+  /** Default mode for 30s stories/videos: save as high-res image (poster/frame) instead of MP4. */
+  var videoAsImageDefault: Boolean by mutableStateOf(true)
+  /** Opened when user long-presses media or the Media badge for bulk selection. */
+  var bulkSheetRequested: Boolean by mutableStateOf(false)
+  /** Video tapped while in image-default mode: offers 1-tap Image vs Video choice. */
+  var pendingVideoChoice: BrowserMediaItem? by mutableStateOf(null)
   var detectedMedia: List<BrowserMediaItem> by mutableStateOf(emptyList())
 
   /** Active minimum byte size for automatic download interception (`0L` captures all). */
@@ -262,6 +271,10 @@ internal fun isDirectDownloadUrl(url: String): Boolean {
   val trimmed = url.trim()
   val lower = trimmed.lowercase()
   if (lower.startsWith("magnet:")) return true
+  val query = lower.substringAfter('?', "").substringBefore('#')
+  if (query.contains("dl=1") || query.contains("download=1") || query.contains("response-content-disposition=attachment")) {
+    return true
+  }
   val withoutFragment = lower.substringBefore('#').substringBefore('?')
   return DIRECT_DOWNLOAD_EXTENSIONS.any { ext -> withoutFragment.endsWith(ext) }
 }
@@ -311,5 +324,8 @@ private val DIRECT_DOWNLOAD_EXTENSIONS = listOf(
   ".apk", ".apks", ".xapk", ".aab",
   ".zip", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tgz", ".7z", ".rar",
   ".iso", ".img", ".dmg", ".exe", ".msi", ".deb", ".rpm", ".appimage",
-  ".torrent", ".mp4", ".mkv", ".webm", ".mp3", ".flac", ".pdf", ".bin",
+  ".torrent", ".mp4", ".mkv", ".webm", ".mov", ".m4v",
+  ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".heic",
+  ".mp3", ".flac", ".m4a", ".wav", ".ogg", ".opus",
+  ".pdf", ".epub", ".csv", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".bin",
 )

@@ -118,7 +118,7 @@ fun <T> KetchSegmented(
           .offset { IntOffset(thumbX.value.toInt(), 0) }
           .width(with(density) { thumbWidth.value.toDp() })
           .fillMaxHeight()
-          .ketchSurface(KetchElevationLevel.E2, shape, colors.surface),
+          .ketchSurface(KetchElevationLevel.E0, shape, colors.accentSoft),
       )
     }
     Row(
@@ -171,7 +171,7 @@ private fun Segment(
   val hovered by interactions.collectIsHoveredAsState()
   val focus = rememberFocusVisibility()
   val ink by animateColorAsState(
-    targetValue = if (selected || hovered) colors.textPrimary else colors.textSecondary,
+    targetValue = when { selected -> colors.accentText; hovered -> colors.textPrimary; else -> colors.textSecondary },
     animationSpec = KetchTheme.motion.expressiveColor,
   )
   val body = @Composable { bodyModifier: Modifier ->

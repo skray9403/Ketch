@@ -108,6 +108,7 @@ import com.linroid.ketch.app.state.toDeviceHealth
 import com.linroid.ketch.app.theme.FileTypeHue
 import com.linroid.ketch.app.theme.KetchAccent
 import com.linroid.ketch.app.theme.KetchTheme
+import com.linroid.ketch.app.theme.isDynamicColorActive
 import com.linroid.ketch.app.util.pairingAddresses
 import com.linroid.ketch.config.AiSettings
 import com.linroid.ketch.config.ClipboardMode
@@ -235,10 +236,9 @@ internal fun SettingsCategoryPage(
           ),
       ) {
         if (onBack != null) {
-          KetchIconButton(
+          ExpressiveTonalIconButton(
             icon = KetchIcon.ChevronLeft,
             onClick = onBack,
-            contentDescription = stringResource(Res.string.settings_back),
           )
         }
         Text(
@@ -857,7 +857,7 @@ internal fun rememberSettingsSummaries(
 
 /** "Light · Indigo": the theme and the accent. */
 internal fun generalSummary(theme: ThemeMode, accent: KetchAccent): UiText =
-  listOf(theme.label, accent.displayName).joinText()
+  listOf(theme.label, if (isDynamicColorActive()) verbatim("Dynamic") else accent.displayName).joinText()
 
 /**
  * "4 on": how many kinds of event are reported at all, or "Off" when none is. "All downloads

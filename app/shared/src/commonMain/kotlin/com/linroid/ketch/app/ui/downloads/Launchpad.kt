@@ -433,9 +433,9 @@ private fun TileGlyph(icon: KetchIcon) {
     contentAlignment = Alignment.Center,
     modifier = Modifier
       .size(40.dp)
-      .background(colors.accentSoft, KetchTheme.shapes.full),
+      .background(colors.accent, KetchTheme.shapes.full),
   ) {
-    KetchIconImage(icon, size = KetchTheme.density.controlGlyph, tint = colors.accentText)
+    KetchIconImage(icon, size = KetchTheme.density.controlGlyph, tint = colors.onAccent)
   }
 }
 

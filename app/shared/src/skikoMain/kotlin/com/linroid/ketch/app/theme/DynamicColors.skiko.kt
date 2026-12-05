@@ -7,3 +7,5 @@ internal actual fun platformDynamicKetchColors(
   darkTheme: Boolean,
   fallback: KetchColors,
 ): KetchColors = fallback
+
+internal actual fun isDynamicColorActive(): Boolean = false

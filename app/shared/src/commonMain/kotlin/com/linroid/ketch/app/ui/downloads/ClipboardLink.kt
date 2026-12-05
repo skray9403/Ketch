@@ -37,6 +37,7 @@ import com.linroid.ketch.app.platform.SystemClipboard
 import com.linroid.ketch.app.platform.rememberSystemClipboard
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.IntakeRequest
+import com.linroid.ketch.app.ui.browser.isDirectDownloadUrl
 import com.linroid.ketch.app.state.catchingUnlessCancelled
 import com.linroid.ketch.app.state.clipHash
 import com.linroid.ketch.app.theme.KetchTheme
@@ -144,7 +145,12 @@ internal fun linkLabel(url: String): String {
 internal fun addPasted(state: AppState, text: String) {
   val links = LinkParser.parseIntake(text).links()
   if (links.size == 1) {
-    state.quickAdd(listOf(links.single().url))
+    val url = links.single().url
+    if (isDirectDownloadUrl(url)) {
+      state.quickAdd(listOf(url))
+    } else {
+      state.openInBrowser(url)
+    }
   } else {
     state.openIntake(IntakeRequest(text = text))
   }

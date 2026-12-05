@@ -815,6 +815,15 @@ class AppState(
     shellCommand = null
   }
 
+  /** Pending webpage URL to open inside the in-app Chrome-style Browser tab. */
+  var pendingBrowserUrl: String? by mutableStateOf(null)
+
+  /** Switches to the in-app Browser tab and loads [url] instead of downloading HTML. */
+  fun openInBrowser(url: String) {
+    pendingBrowserUrl = url
+    settingsRequest = null
+  }
+
   /** Fills Discover with [request], starts the search and asks the shell to show Discover. */
   fun openDiscover(request: DiscoverRequest) {
     aiDiscover.discover(request)

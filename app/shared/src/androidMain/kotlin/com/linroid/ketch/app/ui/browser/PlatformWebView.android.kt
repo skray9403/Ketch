@@ -3,7 +3,12 @@ package com.linroid.ketch.app.ui.browser
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.media.MediaScannerConnection
+import android.os.Environment
+import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.widget.Toast
+import java.io.File
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -62,25 +67,63 @@ internal actual fun PlatformWebView(
         addJavascriptInterface(
           object {
             @JavascriptInterface
-            fun onMediaTapped(url: String?, kind: String?) {
+            fun onMediaTapped(url: String?, kind: String?, posterUrl: String?) {
               val clean = url?.trim().orEmpty()
-              if (!clean.startsWith("http://", ignoreCase = true) &&
-                !clean.startsWith("https://", ignoreCase = true)
+              val cleanPoster = posterUrl?.trim()?.takeIf {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+              }
+              val isVideo = kind == "video"
+              val useImage = isVideo && controller.videoAsImageDefault && cleanPoster != null
+              val targetUrl = if (useImage) cleanPoster!! else clean
+              if (!targetUrl.startsWith("http://", ignoreCase = true) &&
+                !targetUrl.startsWith("https://", ignoreCase = true)
               ) {
                 return
               }
               webViewRef.post {
-                val mime = if (kind == "video") "video/*" else "image/*"
+                val username = PikoMediaNamer.extractUsername(webViewRef.url, webViewRef.title)
+                val mediaId = PikoMediaNamer.extractMediaId(targetUrl, webViewRef.url)
+                val ext = if (useImage || !isVideo) "jpg" else "mp4"
+                val pikoName = PikoMediaNamer.formatFileName(username, mediaId, ext)
+                val subfolder = PikoMediaNamer.subfolderName(username)
+                val mime = if (ext == "jpg") "image/jpeg" else "video/mp4"
                 latestOnCapture(
                   buildCapture(
-                    url = clean,
+                    url = targetUrl,
                     referer = webViewRef.url,
                     userAgent = webViewRef.settings.userAgentString,
                     contentDisposition = null,
                     mimeType = mime,
                     contentLength = -1L,
+                  ).copy(
+                    fileName = pikoName,
+                    subfolder = subfolder,
+                    posterUrl = cleanPoster,
                   ),
                 )
+              }
+            }
+
+            @JavascriptInterface
+            fun onVideoFrameCaptured(dataUrl: String?) {
+              val raw = dataUrl?.substringAfter("base64,", "").orEmpty()
+              if (raw.isBlank()) return
+              webViewRef.post {
+                runCatching {
+                  val bytes = Base64.decode(raw, Base64.DEFAULT)
+                  val username = PikoMediaNamer.extractUsername(webViewRef.url, webViewRef.title)
+                  val mediaId = PikoMediaNamer.extractMediaId(webViewRef.url.orEmpty(), webViewRef.url)
+                  val fileName = PikoMediaNamer.formatFileName(username, mediaId, "jpg")
+                  val subfolder = PikoMediaNamer.subfolderName(username)
+                  val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "Ketch/$subfolder",
+                  ).apply { mkdirs() }
+                  val outFile = File(dir, fileName)
+                  outFile.writeBytes(bytes)
+                  MediaScannerConnection.scanFile(webViewRef.context, arrayOf(outFile.absolutePath), arrayOf("image/jpeg"), null)
+                  Toast.makeText(webViewRef.context, "Saved $subfolder/$fileName", Toast.LENGTH_SHORT).show()
+                }
               }
             }
 
@@ -89,10 +132,13 @@ internal actual fun PlatformWebView(
               val raw = serialized.orEmpty()
               val items = raw.lineSequence()
                 .mapNotNull { line ->
-                  val sep = line.indexOf('|')
-                  if (sep <= 0) return@mapNotNull null
-                  val kindToken = line.substring(0, sep)
-                  val url = line.substring(sep + 1).trim()
+                  val parts = line.split('|')
+                  if (parts.size < 2) return@mapNotNull null
+                  val kindToken = parts[0]
+                  val url = parts[1].trim()
+                  val poster = parts.getOrNull(2)?.trim()?.takeIf {
+                    it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+                  }
                   if (!url.startsWith("http://", ignoreCase = true) &&
                     !url.startsWith("https://", ignoreCase = true)
                   ) {
@@ -103,21 +149,30 @@ internal actual fun PlatformWebView(
                     url = url,
                     kind = kind,
                     fileName = guessDownloadFileName(url),
+                    posterUrl = poster,
                   )
                 }
                 .distinctBy { it.url }
                 .take(40)
                 .toList()
               webViewRef.post {
-                controller.detectedMedia = items
+                val merged = (controller.detectedMedia.filter { it.url.contains("cdninstagram") || it.url.contains("fbcdn") } + items)
+                  .distinctBy { it.url }
+                  .take(40)
+                controller.detectedMedia = merged
               }
             }
           },
           JS_BRIDGE_NAME,
         )
 
-        // Long-pressing any image or linked image directly captures it into Ketch.
+        // Long-pressing any media opens Bulk Download when multiple items exist on the page,
+        // or directly captures the single image/video with Piko naming.
         setOnLongClickListener {
+          if (controller.detectedMedia.size >= 2) {
+            controller.bulkSheetRequested = true
+            return@setOnLongClickListener true
+          }
           val hit = hitTestResult
           val hitUrl = hit.extra?.trim().orEmpty()
           val isImageHit = hit.type == WebView.HitTestResult.IMAGE_TYPE ||
@@ -281,7 +336,8 @@ private fun WebView.injectMediaGrabber(tapEnabled: Boolean) {
         var seen = {};
         document.querySelectorAll('video').forEach(function(v) {
           var u = resolveVideoUrl(v);
-          if (u && !seen[u]) { seen[u] = 1; out.push('video|' + u); }
+          var p = (v.poster && /^https?:/i.test(v.poster)) ? v.poster : '';
+          if (u && !seen[u]) { seen[u] = 1; out.push('video|' + u + '|' + p); }
         });
         document.querySelectorAll('img').forEach(function(img) {
           var w = img.naturalWidth || img.width || 0;
@@ -303,10 +359,20 @@ private fun WebView.injectMediaGrabber(tapEnabled: Boolean) {
           var video = el && el.closest ? el.closest('video') : null;
           if (video) {
             var vu = resolveVideoUrl(video);
-            if (vu) {
+            var vp = (video.poster && /^https?:/i.test(video.poster)) ? video.poster : '';
+            if (vu || vp) {
               ev.preventDefault();
               ev.stopPropagation();
-              window.$JS_BRIDGE_NAME.onMediaTapped(vu, 'video');
+              if (!vp && video.videoWidth > 0 && video.videoHeight > 0) {
+                try {
+                  var c = document.createElement('canvas');
+                  c.width = video.videoWidth;
+                  c.height = video.videoHeight;
+                  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+                  window.$JS_BRIDGE_NAME.onVideoFrameCaptured(c.toDataURL('image/jpeg', 0.95));
+                } catch (e) {}
+              }
+              window.$JS_BRIDGE_NAME.onMediaTapped(vu || vp, 'video', vp);
               return;
             }
           }
@@ -319,7 +385,7 @@ private fun WebView.injectMediaGrabber(tapEnabled: Boolean) {
               if (iu) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                window.$JS_BRIDGE_NAME.onMediaTapped(iu, 'image');
+                window.$JS_BRIDGE_NAME.onMediaTapped(iu, 'image', '');
                 return;
               }
             }

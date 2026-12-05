@@ -2,6 +2,8 @@ package com.linroid.ketch.app.ui.browser
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Checkbox
+import com.linroid.ketch.app.components.KetchSegmented
 import com.linroid.ketch.app.components.expressivePressScale
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -143,6 +145,22 @@ internal fun BrowserScreen(
     }
   }
 
+  LaunchedEffect(appState.pendingBrowserUrl) {
+    val incoming = appState.pendingBrowserUrl
+    if (!incoming.isNullOrBlank()) {
+      appState.pendingBrowserUrl = null
+      addressInput = incoming
+      controller.loadUrl(incoming)
+    }
+  }
+
+  LaunchedEffect(controller.bulkSheetRequested) {
+    if (controller.bulkSheetRequested) {
+      controller.bulkSheetRequested = false
+      mediaSheetOpen = true
+    }
+  }
+
   val submitAddress: (String) -> Unit = { raw ->
     val target = normalizeBrowserInput(raw)
     if (target.isNotEmpty()) {
@@ -153,6 +171,9 @@ internal fun BrowserScreen(
   }
 
   val openCapture: (BrowserDownloadCapture) -> Unit = { capture ->
+    val props = buildMap {
+      capture.subfolder?.let { put("piko.subfolder", it) }
+    }
     appState.openIntake(
       IntakeRequest(
         text = capture.url,
@@ -161,10 +182,29 @@ internal fun BrowserScreen(
             url = capture.url,
             fileName = capture.fileName,
             headers = capture.headers,
+            properties = props,
           ),
         ),
       ),
     )
+  }
+
+  val openBulkCapture: (List<BrowserDownloadCapture>) -> Unit = { captures ->
+    if (captures.isNotEmpty()) {
+      appState.openIntake(
+        IntakeRequest(
+          text = captures.joinToString("\n") { it.url },
+          seeds = captures.map { c ->
+            IntakeSeed(
+              url = c.url,
+              fileName = c.fileName,
+              headers = c.headers,
+              properties = buildMap { c.subfolder?.let { put("piko.subfolder", it) } },
+            )
+          },
+        ),
+      )
+    }
   }
 
   if (controller.canGoBack) {
@@ -320,8 +360,9 @@ internal fun BrowserScreen(
           Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-              .size(22.dp)
-              .border(1.8.dp, colors.textSecondary, shapes.xs),
+              .size(26.dp)
+              .clip(shapes.xs)
+              .background(colors.surfaceSunken),
           ) {
             Text(
               text = if (controller.tabs.size > 99) ":D" else controller.tabs.size.toString(),
@@ -611,33 +652,104 @@ internal fun BrowserScreen(
             modifier = Modifier.padding(vertical = spacing.s4),
           )
         } else {
+          val username = remember(controller.currentUrl, controller.pageTitle) {
+            PikoMediaNamer.extractUsername(controller.currentUrl, controller.pageTitle)
+          }
+          val subfolder = remember(username) { PikoMediaNamer.subfolderName(username) }
+          var bulkMode by remember { mutableStateOf(if (controller.videoAsImageDefault) "As Images" else "Original") }
+          var selectedUrls by remember(controller.detectedMedia) {
+            mutableStateOf(controller.detectedMedia.map { it.url }.toSet())
+          }
+
+          KetchSegmented(
+            selected = bulkMode,
+            options = listOf("As Images", "As Videos", "Original"),
+            label = { it },
+            onSelect = {
+              bulkMode = it
+              controller.videoAsImageDefault = (it == "As Images")
+            },
+            fill = true,
+          )
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = "Folder: $subfolder/ (${selectedUrls.size}/${controller.detectedMedia.size})",
+              style = typography.caption,
+              color = colors.textSecondary,
+            )
+            FilledTonalButton(
+              enabled = selectedUrls.isNotEmpty(),
+              onClick = {
+                val chosen = controller.detectedMedia.filter { it.url in selectedUrls }
+                val baseId = PikoMediaNamer.extractMediaId(chosen.first().url, controller.currentUrl)
+                val captures = chosen.mapIndexed { idx, media ->
+                  val saveAsImage = when (bulkMode) {
+                    "As Images" -> true
+                    "As Videos" -> false
+                    else -> media.kind == BrowserMediaKind.Image
+                  }
+                  val targetUrl = if (saveAsImage && !media.posterUrl.isNullOrBlank()) media.posterUrl else media.url
+                  val ext = if (saveAsImage && (!media.posterUrl.isNullOrBlank() || media.kind == BrowserMediaKind.Image)) "jpg" else "mp4"
+                  val fileName = PikoMediaNamer.formatFileName(
+                    username = username,
+                    mediaId = baseId,
+                    extension = ext,
+                    index = if (chosen.size > 1) idx + 1 else null,
+                  )
+                  BrowserDownloadCapture(
+                    url = targetUrl,
+                    fileName = fileName,
+                    mimeType = if (ext == "jpg") "image/jpeg" else "video/mp4",
+                    subfolder = subfolder,
+                    posterUrl = media.posterUrl,
+                  )
+                }
+                mediaSheetOpen = false
+                openBulkCapture(captures)
+              },
+            ) {
+              Text(
+                text = "Download (${selectedUrls.size})",
+                style = typography.label,
+                color = colors.accentText,
+              )
+            }
+          }
+
           LazyColumn(
             verticalArrangement = Arrangement.spacedBy(spacing.s2),
             modifier = Modifier.fillMaxWidth(),
           ) {
             items(controller.detectedMedia, key = { it.url }) { media ->
+              val isChecked = media.url in selectedUrls
               Card(
                 onClick = {
-                  mediaSheetOpen = false
-                  openCapture(
-                    BrowserDownloadCapture(
-                      url = media.url,
-                      fileName = media.fileName ?: guessDownloadFileName(media.url),
-                      mimeType = if (media.kind == BrowserMediaKind.Video) "video/*" else "image/*",
-                    ),
-                  )
+                  selectedUrls = if (isChecked) selectedUrls - media.url else selectedUrls + media.url
                 },
                 shape = shapes.card,
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                colors = CardDefaults.cardColors(
+                  containerColor = if (isChecked) colors.accentSoft else colors.surface,
+                ),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Row(
                   modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.s4, vertical = spacing.s3),
+                    .padding(horizontal = spacing.s3, vertical = spacing.s2),
                   verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+                  horizontalArrangement = Arrangement.spacedBy(spacing.s2),
                 ) {
+                  Checkbox(
+                    checked = isChecked,
+                    onCheckedChange = { checked ->
+                      selectedUrls = if (checked) selectedUrls + media.url else selectedUrls - media.url
+                    },
+                  )
                   KetchIconImage(
                     icon = if (media.kind == BrowserMediaKind.Video) KetchIcon.Play else KetchIcon.Active,
                     size = 18.dp,
@@ -658,18 +770,14 @@ internal fun BrowserScreen(
                         } else {
                           Res.string.browser_media_image
                         },
-                      ) + " · " + displayHostOrUrl(media.url),
+                      ) + (if (!media.posterUrl.isNullOrBlank()) " · Image cover ready" else "") +
+                        " · " + displayHostOrUrl(media.url),
                       style = typography.caption,
                       color = colors.textSecondary,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
                   }
-                  KetchIconImage(
-                    icon = KetchIcon.Active,
-                    size = 18.dp,
-                    tint = colors.accentText,
-                  )
                 }
               }
             }
@@ -826,64 +934,7 @@ private fun ChromeNewTabPage(
       textAlign = TextAlign.Center,
     )
 
-    // Large Chrome NTP pill search bar
-    Surface(
-      color = colors.surfaceSunken,
-      shape = shapes.full,
-      modifier = Modifier
-        .widthIn(max = 480.dp)
-        .fillMaxWidth()
-        .height(52.dp),
-    ) {
-      Row(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(horizontal = spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.s3),
-      ) {
-        KetchIconImage(
-          icon = KetchIcon.Search,
-          size = 20.dp,
-          tint = colors.textSecondary,
-        )
-        Box(
-          modifier = Modifier.weight(1f),
-          contentAlignment = Alignment.CenterStart,
-        ) {
-          BasicTextField(
-            value = ntpQuery,
-            onValueChange = { ntpQuery = it },
-            singleLine = true,
-            textStyle = typography.body.copy(color = colors.textPrimary),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(
-              keyboardType = KeyboardType.Uri,
-              imeAction = ImeAction.Search,
-            ),
-            keyboardActions = KeyboardActions(
-              onSearch = {
-                if (ntpQuery.isNotBlank()) {
-                  onSubmit(ntpQuery)
-                  ntpQuery = ""
-                }
-              },
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            decorationBox = { innerTextField ->
-              if (ntpQuery.isEmpty()) {
-                Text(
-                  text = stringResource(Res.string.browser_ntp_search_hint),
-                  style = typography.body,
-                  color = colors.textTertiary,
-                )
-              }
-              innerTextField()
-            },
-          )
-        }
-      }
-    }
+    // Single omnibar lives in the top Chrome bar; keep NTP clean with wordmark + quick shortcuts
 
     // Chrome-style 4-column circular quick-site shortcuts
     FlowRow(

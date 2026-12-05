@@ -178,15 +178,6 @@ fun NotificationSettingsPage(state: AppState) {
     )
   }
 
-  SettingsGroup(title = stringResource(Res.string.settings_notifications_devices_group)) {
-    SettingsSwitchRow(
-      title = stringResource(Res.string.settings_notifications_offline),
-      description = stringResource(Res.string.settings_notifications_offline_hint),
-      checked = settings.deviceOffline,
-      onCheckedChange = { on -> save { it.copy(deviceOffline = on) } },
-    )
-  }
-
   if (system != null) OngoingNotificationGroup(settings, system, save)
 
   if (successFeedbackSupport != SuccessFeedbackSupport.None) {

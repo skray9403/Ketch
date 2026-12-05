@@ -1,7 +1,6 @@
 package com.linroid.ketch.app.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,9 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.app.icons.KetchIcon
@@ -36,12 +34,8 @@ object KetchHueTileDefaults {
 }
 
 /**
- * A glyph on a soft tile of [hue], for settings categories, device types and Discover results.
- * The tile fades from 18% to 6% of the hue toward its bottom-end corner, and in the light theme
- * catches a thin white highlight along its top edge.
- *
- * @param size one of the [KetchHueTileDefaults] sizes; the corners round at 28% of it, and the
- *   glyph takes half of it, but never less than 14 dp, so it stays legible on small tiles.
+ * Android 16 Material 3 Expressive opaque pastel icon circle: solid desaturated pastel container
+ * with a deep, high-contrast opaque glyph (zero glass transparency, zero neon stroke).
  */
 @Composable
 fun KetchHueTile(
@@ -50,17 +44,27 @@ fun KetchHueTile(
   modifier: Modifier = Modifier,
   size: Dp = KetchHueTileDefaults.Medium,
 ) {
-  val dark = KetchTheme.colors.isDark
-  val tint = if (dark) hue.dark else hue.light
+  val colors = KetchTheme.colors
+  val base = if (colors.isDark) hue.dark else hue.light
+  val pastelContainer = if (colors.isDark) {
+    lerp(base, Color.White, 0.56f)
+  } else {
+    lerp(base, Color.White, 0.74f)
+  }
+  val glyphColor = if (colors.isDark) {
+    lerp(base, Color.Black, 0.78f)
+  } else {
+    lerp(base, Color.Black, 0.56f)
+  }
   val shape = KetchTheme.shapes.full
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier
       .size(size)
       .clip(shape)
-      .background(tint.copy(alpha = if (dark) 0.20f else 0.14f)),
+      .background(pastelContainer),
   ) {
-    KetchIconImage(icon, size = (size * GLYPH_SHARE).coerceAtLeast(MinGlyph), tint = tint)
+    KetchIconImage(icon, size = (size * GLYPH_SHARE).coerceAtLeast(MinGlyph), tint = glyphColor)
   }
 }
 
@@ -73,9 +77,3 @@ private const val GLYPH_SHARE = 0.5f
 
 /** Smallest glyph a tile draws, which its strokes stay legible at. */
 private val MinGlyph = 14.dp
-private const val TOP_ALPHA = 0.18f
-private const val BOTTOM_ALPHA = 0.06f
-
-/** How far down the top highlight fades out, as a share of the tile. */
-private const val HIGHLIGHT_SHARE = 0.4f
-private val TopHighlight = Color.White.copy(alpha = 0.4f)

@@ -71,11 +71,7 @@ fun KetchChip(
       selectedLeadingIconColor = colors.accentText,
       selectedTrailingIconColor = colors.accentText,
     ),
-    border = if (selected) {
-      null
-    } else {
-      BorderStroke(1.dp, colors.borderStrong)
-    },
+    border = null,
     leadingIcon = if (glyph != null) {
       {
         KetchIconImage(
