@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
     if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
       val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
       if (shared.isNotEmpty()) {
-        val url = Regex("https?://\S+", RegexOption.IGNORE_CASE).find(shared)?.value ?: shared
+        val url = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(shared)?.value ?: shared
         if (com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(url)) {
           ketchApplication.incoming.offerLink(url, LinkSource.OpenUrl)
         } else {

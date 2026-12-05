@@ -267,7 +267,7 @@ internal fun normalizeBrowserInput(raw: String): String {
 }
 
 /** Returns true when [url] points to a magnet link or a common downloadable file extension. */
-internal fun isDirectDownloadUrl(url: String): Boolean {
+fun isDirectDownloadUrl(url: String): Boolean {
   val trimmed = url.trim()
   val lower = trimmed.lowercase()
   if (lower.startsWith("magnet:")) return true
