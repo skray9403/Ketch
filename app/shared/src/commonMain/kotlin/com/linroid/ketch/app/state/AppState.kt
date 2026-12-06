@@ -788,7 +788,7 @@ class AppState(
       }
       if (urls.size == 1 && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.single())) {
         val url = urls.single()
-        val resolved = runCatching { entry.instance.api.resolve(ResolveInput.Url(url)) }.getOrNull()
+        val resolved = runCatching { entry.instance.resolve(ResolveInput.Url(url)) }.getOrNull()
         if (resolved?.contentType?.startsWith("text/html", ignoreCase = true) == true) {
           openInBrowser(url)
           return@launch

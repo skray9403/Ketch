@@ -24,12 +24,13 @@ import com.linroid.ketch.app.components.KetchButtonVariant
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.LaneStrip
 import com.linroid.ketch.app.components.LaneStripDefaults
+import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.displayName
-import com.linroid.ketch.app.state.formatBytes
-import com.linroid.ketch.app.state.formatSpeed
+import com.linroid.ketch.app.state.sizeText
+import com.linroid.ketch.app.state.speedText
 import com.linroid.ketch.app.theme.KetchTheme
+import com.linroid.ketch.app.util.displayName
 import kotlinx.coroutines.launch
 
 /**
@@ -47,7 +48,7 @@ fun LiteFlyoutSheet(
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-  val tasksFlow = state.instanceManager.localEntry?.instance?.api?.tasks
+  val tasksFlow = state.instanceManager.localEntry?.instance?.tasks
   val allTasks by (tasksFlow?.collectAsState() ?: androidx.compose.runtime.remember {
     androidx.compose.runtime.mutableStateOf(emptyList())
   })
@@ -118,7 +119,7 @@ private fun LiteFlyoutRow(task: DownloadTask) {
 
   Column(
     modifier = Modifier.fillMaxWidth().padding(vertical = spacing.s1),
-    verticalArrangement = Arrangement.spacedBy(spacing.s1_5),
+    verticalArrangement = Arrangement.spacedBy(spacing.s1),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -135,14 +136,14 @@ private fun LiteFlyoutRow(task: DownloadTask) {
         )
         val statusText = when (val s = dlState) {
           is DownloadState.Downloading -> buildString {
-            append(formatBytes(s.progress.downloadedBytes))
+            append(sizeText(s.progress.downloadedBytes).resolve())
             if (s.progress.totalBytes > 0L) {
               append(" / ")
-              append(formatBytes(s.progress.totalBytes))
+              append(sizeText(s.progress.totalBytes).resolve())
             }
             if (s.progress.bytesPerSecond > 0L) {
               append(" · ")
-              append(formatSpeed(s.progress.bytesPerSecond))
+              append(speedText(s.progress.bytesPerSecond).resolve())
             }
           }
           is DownloadState.Paused -> "Paused"
