@@ -177,34 +177,6 @@ fun normalizeRuleTime(text: String): String? {
 }
 
 /**
- * What Auto mode does now: "Slow lane on until 18:00", "Full speed until Fri 09:00", or
- * "Slow lane on all week" when the rules never let it go.
- *
- * @param mode the Auto mode in effect, from [SpeedModeController.mode].
- */
-fun autoModeSummary(mode: SpeedMode.Auto, now: Instant, zone: TimeZone): UiText {
-  val until = mode.until
-  return when {
-    until != null && mode.slowLane ->
-      Res.string.settings_auto_slow_lane_until.text(changeTime(until, now, zone))
-    until != null -> Res.string.settings_auto_full_speed_until.text(changeTime(until, now, zone))
-    mode.slowLane -> Res.string.settings_auto_slow_lane_all_week.text()
-    else -> Res.string.settings_auto_full_speed_all_week.text()
-  }
-}
-
-// "18:00" today, "tomorrow 09:00", or "Fri 09:00" later in the week.
-private fun changeTime(at: Instant, now: Instant, zone: TimeZone): UiText {
-  val time = at.toLocalDateTime(zone)
-  val today = now.toLocalDateTime(zone).date
-  return when (time.date) {
-    today -> verbatim(time.clockText())
-    today.plus(1, DateTimeUnit.DAY) -> Res.string.settings_auto_tomorrow_at.text(time.clockText())
-    else -> Res.string.settings_auto_day_at.text(weekdayShortText(time.dayOfWeek), time.clockText())
-  }
-}
-
-/**
  * Whether [path] lies in Android's app-private storage (`/Android/data`), whose files other apps
  * cannot open.
  */

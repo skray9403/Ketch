@@ -69,7 +69,6 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.ConnectionGridState
 import com.linroid.ketch.app.state.LocalTimeSource
@@ -155,7 +154,6 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun ConnectionsScreen(state: AppState) {
   val grid by state.connectionGrid.state(PAGE_LIMIT).collectAsStateWithLifecycle()
-  val scope by state.deviceScope.collectAsState()
   val phone = LocalKetchLayout.current.navigation == ShellNavigation.Phone
   var query by rememberSaveable { mutableStateOf("") }
   var source by rememberSaveable { mutableStateOf<String?>(null) }
@@ -228,10 +226,10 @@ fun ConnectionsScreen(state: AppState) {
             rows = rows,
             columns = fitColumns(
               available = maxWidth - padding * 2 - TablePadding * 2,
-              devices = scope == DeviceScope.All,
+              devices = false,
               peers = all.any { it.connection.peer != null },
             ),
-            showDevices = scope == DeviceScope.All,
+            showDevices = false,
             arrangement = arrangement,
             onSort = { sort ->
               val next = arrangement.next(sort).encode()
@@ -243,7 +241,7 @@ fun ConnectionsScreen(state: AppState) {
             onShow = onShow,
             modifier = Modifier.padding(horizontal = padding),
           )
-          else -> ConnectionList(rows, showDevices = scope == DeviceScope.All, onShow = onShow)
+          else -> ConnectionList(rows, showDevices = false, onShow = onShow)
         }
       }
       // The connections past the limit are open ones, which the Closed view leaves out anyway.
@@ -251,7 +249,6 @@ fun ConnectionsScreen(state: AppState) {
       // Every shown device, idle ones too, so their later connections carry countries; read with
       // their presence, as a remote device lists its database once its status arrives.
       val shown by state.shownInstances.collectAsState()
-      state.instanceManager.presence.collectAsState().value
       CountryFooter(state, shown.map { it.deviceId })
     }
   }

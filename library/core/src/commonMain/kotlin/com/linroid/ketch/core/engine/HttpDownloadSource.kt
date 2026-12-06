@@ -489,6 +489,7 @@ internal class HttpDownloadSource(
       SegmentedDownloadHelper(
         progressIntervalMs = context.config.progressIntervalMs,
         tag = "HttpSource",
+        minSplitBytes = SegmentRescuePolicy.MIN_STEAL_SPLIT_BYTES,
       )
     }
     val engine = httpEngine.through(context.config.proxy)
@@ -661,3 +662,45 @@ internal data class HttpSourceState(
   val lastModified: String?,
   val totalBytes: Long,
 )
+
+internal object SegmentRescuePolicy {
+  /** Minimum remaining bytes in a donor segment to split when a fast worker goes idle. */
+  const val MIN_STEAL_SPLIT_BYTES: Long = 512L * 1024L
+
+  /** If a segment's rolling speed stays below 25% of mean active speed for 4s, rescue it. */
+  const val STRAGGLER_SPEED_RATIO: Double = 0.25
+  const val STRAGGLER_GRACE_MS: Long = 4_000L
+  const val MIN_RESCUE_BYTES: Long = 256L * 1024L
+
+  data class ActiveSegmentSnapshot(
+    val index: Int,
+    val currentOffset: Long,
+    val endOffset: Long,
+    val rollingBytesPerSec: Long,
+    val slowDurationMs: Long,
+  ) {
+    val remainingBytes: Long get() = (endOffset - currentOffset + 1L).coerceAtLeast(0L)
+  }
+
+  /** Picks the best donor segment to bisect for an idle worker, returning (donorIndex, newMidpoint). */
+  fun pickStealTarget(active: List<ActiveSegmentSnapshot>): Pair<Int, Long>? {
+    val donor = active
+      .filter { it.remainingBytes >= MIN_STEAL_SPLIT_BYTES * 2 }
+      .maxByOrNull { it.remainingBytes } ?: return null
+    val midpoint = donor.currentOffset + (donor.remainingBytes / 2L)
+    return donor.index to midpoint
+  }
+
+  /** Returns indices of stalled/straggler segments that should be aborted and re-issued on fresh sockets. */
+  fun findStragglers(active: List<ActiveSegmentSnapshot>): List<Int> {
+    if (active.size < 2) return emptyList()
+    val meanSpeed = active.map { it.rollingBytesPerSec }.average()
+    if (meanSpeed < 128_000.0) return emptyList() // don't churn on genuinely slow links
+    val threshold = (meanSpeed * STRAGGLER_SPEED_RATIO).toLong()
+    return active.filter {
+      it.remainingBytes >= MIN_RESCUE_BYTES &&
+        it.rollingBytesPerSec < threshold &&
+        it.slowDurationMs >= STRAGGLER_GRACE_MS
+    }.map { it.index }
+  }
+}

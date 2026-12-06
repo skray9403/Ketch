@@ -1,8 +1,6 @@
 package com.linroid.ketch.app.feedback
 
-import com.linroid.ketch.app.state.AiDiscoverController
 import com.linroid.ketch.config.NotificationSettings
-import kotlinx.coroutines.awaitCancellation
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -42,16 +40,6 @@ class SuccessFeedback(
 ) {
   private var last: TimeMark? = null
 
-  /** Plays when a turn of [discover] ends with results, as [settings] allow; until canceled. */
-  suspend fun follow(
-    discover: AiDiscoverController,
-    settings: () -> NotificationSettings,
-  ): Nothing {
-    discover.found.collect { play(settings()) }
-    awaitCancellation()
-  }
-
-  /**
    * Plays when [event] is a download finishing that the host reports, as its [delivery] says. A
    * [ActivityEvent.QueueDrained] counts: it replaces the completion that emptied the queue.
    *

@@ -59,7 +59,6 @@ import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.SpeedHistoryStore
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.theme.KetchColors
 import com.linroid.ketch.app.theme.KetchSpacing
@@ -93,7 +92,6 @@ import org.jetbrains.compose.resources.stringResource
  * A summary with the connection stepper sits over a 16 dp map of every segment at its byte
  * offset. One lane per unfinished segment follows, with its own progress, byte range and rate,
  * and a dot that turns amber once it has received nothing for 3 s and red after 10 s. Rates and
- * stalls come from [SpeedHistoryStore.rates]. Hovering a lane, or tapping it on touch, highlights
  * its part of the map. Rows shrink as connections are added, and past 16 the lanes drop their
  * text and sort by rate, labelling the slowest three.
  *
@@ -107,18 +105,15 @@ fun ConnectionsTab(
   modifier: Modifier = Modifier,
   onHighlight: (Long?) -> Unit = {},
 ) {
-  val rates by state.speedHistory.rates.collectAsState()
   val pending by state.pending.collectAsState()
-  // Collected so the stepper offers Auto once a remote device has reported what it supports.
-  val presence by state.instanceManager.presence.collectAsState()
-  val allowAuto = remember(presence, row.key) { autoConnectionsSupported(state, listOf(row)) }
+  val allowAuto = remember(row.key) { autoConnectionsSupported(state, listOf(row)) }
   // The same key as the Controls' stepper, which shows the change pending too.
   val label = RowCommands.connectionsLabel(row)
   // Lanes, highlight and animations never carry over from another task.
   key(row.key) {
     ConnectionsTabContent(
       row = row,
-      rates = rates[row.key].orEmpty(),
+      rates = emptyMap()[row.key].orEmpty(),
       modifier = modifier,
       connectionsPending = (row.key to label) in pending,
       autoValue = autoConnectionsOf(state, listOf(row)),

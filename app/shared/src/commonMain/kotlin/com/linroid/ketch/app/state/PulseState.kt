@@ -18,8 +18,6 @@ import com.linroid.ketch.app.i18n.sizeText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.i18n.weekdayShortText
-import com.linroid.ketch.app.instance.ServerState
-import com.linroid.ketch.remote.ConnectionState
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.date_at_time
 import ketch.app.shared.generated.resources.group_all_done_at
@@ -105,20 +103,6 @@ sealed class DeviceHealth(val isOnline: Boolean) {
 
   /** A remote device that rejected the API token; the app stops retrying. */
   data object Unauthorized : DeviceHealth(isOnline = false)
-}
-
-/** Health of a remote device whose client reports this connection state. */
-fun ConnectionState.toDeviceHealth(): DeviceHealth = when (this) {
-  ConnectionState.Connected -> DeviceHealth.Live
-  ConnectionState.Connecting -> DeviceHealth.Connecting
-  is ConnectionState.Disconnected -> DeviceHealth.Offline(reason)
-  ConnectionState.Unauthorized -> DeviceHealth.Unauthorized
-}
-
-/** Health of the embedded device while its server is in this state. */
-fun ServerState.toDeviceHealth(): DeviceHealth.Local = when {
-  this is ServerState.Running && !config.isLoopbackOnly -> DeviceHealth.Local(sharingPort = port)
-  else -> DeviceHealth.Local()
 }
 
 /**
@@ -231,7 +215,6 @@ data class DevicePulse(
 data class PulseState(
   val devices: List<DevicePulse> = emptyList(),
   val allDevices: Boolean = false,
-  val mode: SpeedMode = SpeedMode.Full,
 ) {
   /** Total download speed of the scope, in bytes per second. */
   val totalSpeed: Long get() = devices.sumOf { it.speed }
@@ -304,7 +287,7 @@ data class PulseState(
         }
       }
     }
-    return listOfNotNull(base, slowLaneSuffix(now, timeZone)).joinText()
+    return base
   }
 
   /** Short form for a window title, such as "3 downloading · 45%"; `null` when idle. */
@@ -379,17 +362,6 @@ data class PulseState(
     else -> Res.string.pulse_offline.text(device.name)
   }
 
-  /** "Slow lane" or "Slow lane until 18:00" while it caps the speed; `null` otherwise. */
-  private fun slowLaneSuffix(now: Instant, timeZone: TimeZone): UiText? = when (mode) {
-    SpeedMode.Full -> null
-    SpeedMode.SlowLane -> Res.string.pulse_slow_lane.text()
-    is SpeedMode.Auto -> when {
-      !mode.slowLane -> null
-      mode.until == null -> Res.string.pulse_slow_lane.text()
-      else -> Res.string.pulse_slow_lane_until.text(clockLabel(mode.until, now, timeZone))
-    }
-  }
-
   private companion object {
     val MAX_ETA = 7.days
 
@@ -439,7 +411,6 @@ class PulseSource(
 class PulseModel(
   sources: Flow<List<PulseSource>>,
   pulseScope: Flow<PulseScope>,
-  mode: Flow<SpeedMode> = flowOf(SpeedMode.Full),
   scope: CoroutineScope,
 ) {
   private val log = KetchLogger("PulseModel")
@@ -461,16 +432,14 @@ class PulseModel(
       devices.map { it.toPulse(disks[it.deviceId], history[it.deviceId].orEmpty()) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-  /** Status of the devices in scope. */
   val state: StateFlow<PulseState> =
-    combine(devices, pulseScope, mode) { devices, focus, speedMode ->
+    combine(devices, pulseScope) { devices, focus ->
       PulseState(
         devices = when (focus) {
           PulseScope.AllDevices -> devices
           is PulseScope.Device -> devices.filter { it.deviceId == focus.deviceId }
         },
         allDevices = focus == PulseScope.AllDevices,
-        mode = speedMode,
       )
     }.stateIn(scope, SharingStarted.Eagerly, PulseState())
 

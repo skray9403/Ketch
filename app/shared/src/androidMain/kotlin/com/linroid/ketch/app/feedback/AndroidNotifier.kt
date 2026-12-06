@@ -21,7 +21,6 @@ import com.linroid.ketch.api.log.describeCauses
 import com.linroid.ketch.app.i18n.load
 import com.linroid.ketch.app.i18n.percentText
 import com.linroid.ketch.app.i18n.text
-import com.linroid.ketch.app.instance.PairingAsk
 import com.linroid.ketch.app.platform.FileActionException
 import com.linroid.ketch.app.platform.openFileIntent
 import com.linroid.ketch.app.platform.shareFileIntent
@@ -33,23 +32,14 @@ import com.linroid.ketch.app.theme.lightKetchColors
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.action_retry
 import ketch.app.shared.generated.resources.action_show
-import ketch.app.shared.generated.resources.notify_action_full_speed
 import ketch.app.shared.generated.resources.notify_action_pause_all
 import ketch.app.shared.generated.resources.notify_action_share
-import ketch.app.shared.generated.resources.notify_action_slow_lane
 import ketch.app.shared.generated.resources.notify_channel_active
 import ketch.app.shared.generated.resources.notify_channel_done
 import ketch.app.shared.generated.resources.notify_channel_failed
-import ketch.app.shared.generated.resources.notify_channel_pairing
 import ketch.app.shared.generated.resources.notify_channel_requests
-import ketch.app.shared.generated.resources.notify_discovering
 import ketch.app.shared.generated.resources.notify_finished_group
 import ketch.app.shared.generated.resources.notify_more_files
-import ketch.app.shared.generated.resources.notify_server_on_port
-import ketch.app.shared.generated.resources.notify_sharing_device
-import ketch.app.shared.generated.resources.notify_slow_lane_on
-import ketch.app.shared.generated.resources.pairing_request_allow
-import ketch.app.shared.generated.resources.pairing_request_deny
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Instant
 
@@ -119,14 +109,12 @@ class AndroidNotifier(
     val active = Res.string.notify_channel_active.text().load()
     val done = Res.string.notify_channel_done.text().load()
     val failed = Res.string.notify_channel_failed.text().load()
-    val pairing = Res.string.notify_channel_pairing.text().load()
     val requests = Res.string.notify_channel_requests.text().load()
     system.createNotificationChannels(
       listOf(
         ongoingChannel(presentation.channel, active),
         channel(CHANNEL_DONE, done, NotificationManager.IMPORTANCE_DEFAULT),
         channel(CHANNEL_FAILED, failed, NotificationManager.IMPORTANCE_HIGH),
-        channel(CHANNEL_PAIRING, pairing, NotificationManager.IMPORTANCE_HIGH),
         // A request holds up what asked for it until the user answers.
         channel(CHANNEL_REQUESTS, requests, NotificationManager.IMPORTANCE_HIGH)
       )
@@ -160,9 +148,6 @@ class AndroidNotifier(
    */
   suspend fun ongoingNotification(
     tasks: List<DownloadTask>,
-    serverPort: Int?,
-    slowLane: Boolean,
-    discovering: Boolean = false,
   ): Notification {
     val downloads = OngoingDownloads.of(tasks)
     val presentation = presentation
@@ -176,24 +161,12 @@ class AndroidNotifier(
       .setShowWhen(false)
       .setContentIntent(showIntent(ONGOING_TAG, filter = downloads?.filter))
       .setDeleteIntent(serviceIntent(ACTION_REPOST_NOTIFICATION))
-    if (slowLane) builder.setSubText(Res.string.notify_slow_lane_on.text().load())
-    when {
-      downloads != null -> describe(builder, downloads, presentation)
-      serverPort != null -> builder
-        .setContentTitle(Res.string.notify_sharing_device.text().load())
-        .setContentText(Res.string.notify_server_on_port.text(serverPort).load())
-      discovering -> builder.setContentTitle(Res.string.notify_discovering.text().load())
-      else -> builder.setContentTitle(APP_NAME)
-    }
     if (downloads != null) {
+      describe(builder, downloads, presentation)
       val pauseAll = Res.string.notify_action_pause_all.text().load()
       builder.addAction(0, pauseAll, serviceIntent(ACTION_PAUSE_ALL))
-      val speed = if (slowLane) {
-        Res.string.notify_action_full_speed
-      } else {
-        Res.string.notify_action_slow_lane
-      }
-      builder.addAction(0, speed.text().load(), serviceIntent(ACTION_SLOW_LANE))
+    } else {
+      builder.setContentTitle(APP_NAME)
     }
     val notification = builder.build()
     notification.flags = notification.flags or Notification.FLAG_NO_CLEAR
@@ -339,34 +312,6 @@ class AndroidNotifier(
    * Settings › Sharing, the only place the owner allows it, so nobody holding a locked phone
    * lets their own device in; Don't allow turns it away from here. [cancelPairing] withdraws it.
    */
-  suspend fun showPairing(ask: PairingAsk, copy: NotificationCopy) {
-    if (!manager.areNotificationsEnabled()) {
-      log.d { "Notifications are off, not asking about pairing" }
-      return
-    }
-    val tag = pairingTag(ask.id)
-    val deny = Res.string.pairing_request_deny.text().load()
-    val notification = builder(CHANNEL_PAIRING, copy)
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setTimeoutAfter(PAIRING_TIMEOUT_MS)
-      .setContentIntent(sharingIntent(tag))
-      .addAction(0, deny, pairingIntent(ask.id, ACTION_PAIRING_DENY))
-      .build()
-    post(tag, ID_PAIRING, notification)
-  }
-
-  /** Withdraws the notification about the pairing request [id], once it is answered or gone. */
-  fun cancelPairing(id: Long) {
-    manager.cancel(pairingTag(id), ID_PAIRING)
-  }
-
-  private fun pairingIntent(id: Long, action: String): PendingIntent = PendingIntent.getService(
-    context,
-    requestCode(pairingTag(id), action),
-    Intent(context, service).setAction(action).putExtra(EXTRA_PAIRING_ID, id),
-    FLAGS
-  )
-
   private fun builder(channel: String, copy: NotificationCopy): NotificationCompat.Builder =
     NotificationCompat.Builder(context, channel)
       .setSmallIcon(smallIcon)
@@ -454,13 +399,6 @@ class AndroidNotifier(
     return PendingIntent.getActivity(context, requestCode(tag, action), intent, FLAGS)
   }
 
-  private fun sharingIntent(tag: String): PendingIntent {
-    val intent = Intent(context, activity)
-      .setAction(ACTION_SHARING)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return PendingIntent.getActivity(context, requestCode(tag, ACTION_SHARING), intent, FLAGS)
-  }
-
   private fun messageIntent(tag: String, message: AppMessage): PendingIntent {
     val intent = Intent(context, activity)
       .setAction(ACTION_MESSAGE)
@@ -544,11 +482,6 @@ class AndroidNotifier(
     /** Channel of failed downloads. */
     const val CHANNEL_FAILED: String = "downloads_failed"
 
-    /** Channel of devices that want this one's access code. */
-    const val CHANNEL_PAIRING: String = "pairing_requests"
-
-    /** Asks the service to turn away the device of the pairing request in [pairingIdOf]. */
-    const val ACTION_PAIRING_DENY: String = "com.linroid.ketch.app.action.PAIRING_DENY"
     /** Channel of the app's messages that wait for the user. */
     const val CHANNEL_REQUESTS: String = "requests"
 
@@ -557,9 +490,6 @@ class AndroidNotifier(
 
     /** Asks the service to pause every running and queued download. */
     const val ACTION_PAUSE_ALL: String = "com.linroid.ketch.app.action.PAUSE_ALL"
-
-    /** Asks the service to turn the slow lane on, or off when it is on. */
-    const val ACTION_SLOW_LANE: String = "com.linroid.ketch.app.action.SLOW_LANE"
 
     /** Asks the service to post the ongoing notification again after the user dismissed it. */
     const val ACTION_REPOST_NOTIFICATION: String =
@@ -572,7 +502,6 @@ class AndroidNotifier(
     private const val ACTION_SHOW = "com.linroid.ketch.app.action.SHOW"
     private const val ACTION_RETRY = "com.linroid.ketch.app.action.RETRY"
     private const val ACTION_MESSAGE = "com.linroid.ketch.app.action.MESSAGE"
-    private const val ACTION_SHARING = "com.linroid.ketch.app.action.SHARING"
     private const val ACTION_OPEN_FILE = "openFile"
     private const val EXTRA_TASK_KEY = "taskKey"
     private const val EXTRA_STATUS_FILTER = "statusFilter"
@@ -587,12 +516,7 @@ class AndroidNotifier(
     private const val ID_TASK = 2
     private const val ID_SUMMARY = 3
     private const val ID_GROUP = 4
-    private const val ID_PAIRING = 5
     private const val ID_MESSAGE = 6
-    private const val EXTRA_PAIRING_ID = "pairingId"
-
-    // A request expires on the server after two minutes; its notification goes with it.
-    private const val PAIRING_TIMEOUT_MS = 2 * 60 * 1000L
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
     /**
@@ -614,13 +538,6 @@ class AndroidNotifier(
       )
     }
 
-    /** Whether [intent] comes from a tap on a pairing notification, which opens Sharing. */
-    fun opensSharing(intent: Intent?): Boolean = intent?.action == ACTION_SHARING
-
-    /** The pairing request whose Don't allow started the service with [intent]. */
-    fun pairingIdOf(intent: Intent?): Long? =
-      intent?.takeIf { it.hasExtra(EXTRA_PAIRING_ID) }?.getLongExtra(EXTRA_PAIRING_ID, 0L)
-    /** The message whose notification was tapped to open [intent], or `null` when it is not one. */
     fun messageTapOf(intent: Intent?): MessageTap? {
       if (intent?.action != ACTION_MESSAGE) return null
       val id = intent.getLongExtra(EXTRA_MESSAGE_ID, 0L)
@@ -637,7 +554,6 @@ class AndroidNotifier(
     // A task's newer notification replaces its older one.
     private fun tagOf(key: TaskKey): String = "task:${key.encode()}"
 
-    private fun pairingTag(id: Long): String = "pairing:$id"
     private fun messageTag(id: Long): String = "$MESSAGE_TAG_PREFIX$id"
 
     // PendingIntents differing only in extras are the same one, so each gets its own code.

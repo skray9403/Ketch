@@ -117,7 +117,7 @@ internal fun InspectorControls(
         ControlRow(stringResource(Res.string.inspector_control_speed), inline, wide = true) {
           Column(verticalArrangement = Arrangement.spacedBy(spacing.s1)) {
             val presets = remember(single?.key) {
-              speedPresets(single?.let { state.speedHistory.history(it.key)?.peak ?: it.speed })
+              speedPresets(single?.speed)
             }
             SpeedControl(
               value = shared.speedLimit,
@@ -162,9 +162,7 @@ private fun ConnectionsRow(
   }
   val connections = stringResource(Res.string.inspector_control_connections)
   val label = if (torrent) stringResource(Res.string.inspector_control_peer_limit) else connections
-  // Collected so the row offers Auto once a remote device has reported what it supports.
-  val presence by state.instanceManager.presence.collectAsState()
-  val autoSupported = remember(presence, targets) { autoConnectionsSupported(state, targets) }
+  val autoSupported = remember(targets) { autoConnectionsSupported(state, targets) }
   ControlRow(label, inline) {
     when {
       value == null -> MixedChip(title = connections) {

@@ -11,7 +11,6 @@ import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
 import com.linroid.ketch.app.instance.InstanceManager
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.state.LOCAL_DEVICE_ID
 import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.deviceId
@@ -20,7 +19,6 @@ import com.linroid.ketch.app.util.toCopy
 import com.linroid.ketch.app.util.transferSummary
 import com.linroid.ketch.config.NotificationMode
 import com.linroid.ketch.config.NotificationSettings
-import com.linroid.ketch.remote.ConnectionState
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.notify_all_finished
 import ketch.app.shared.generated.resources.notify_download_complete
@@ -162,9 +160,7 @@ object ActivityRouting {
    * the app is connected to, which is the active one.
    */
   fun devices(manager: InstanceManager): Flow<List<ActivitySource>> =
-    combine(manager.instances, manager.activeInstance) { instances, active ->
-      instances.filter { it is EmbeddedInstance || (it is RemoteInstance && it == active) }
-    }.distinctUntilChanged().map { entries -> entries.map(::sourceOf) }
+    manager.activeInstance.map { entry -> listOfNotNull(entry?.let(::sourceOf)) }
 
   /** Number of failed tasks, not counting canceled ones, on the [devices]. */
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -192,10 +188,7 @@ object ActivityRouting {
   private fun sourceOf(entry: InstanceEntry): ActivitySource = ActivitySource(
     deviceId = entry.deviceId,
     tasks = entry.instance.tasks,
-    online = when (entry) {
-      is RemoteInstance -> entry.connectionState.map { it == ConnectionState.Connected }
-      else -> flowOf(true)
-    },
+    online = flowOf(true),
   )
 
   @OptIn(ExperimentalCoroutinesApi::class)

@@ -92,14 +92,11 @@ kotlin {
       api(projects.config)
       // FileLogger takes okio paths.
       api(libs.okio)
-      implementation(projects.library.remote)
       implementation(projects.library.torrentApi)
 
       implementation(libs.kotlinx.coroutines.core)
       implementation(libs.kotlinx.datetime)
-      // The Discover history file.
       implementation(libs.kotlinx.serialization.json)
-      implementation(libs.qrose)
       implementation(libs.compose.animation)
       implementation(libs.compose.runtime)
       implementation(libs.compose.foundation)
@@ -117,19 +114,13 @@ kotlin {
       implementation(libs.kotlinx.coroutines.test)
     }
     nonWebMain.dependencies {
-      implementation(libs.dnssd)
-      // The embedded engine's speed modes (EmbeddedSpeedModes.kt).
       implementation(projects.library.core)
-    }
-    jvmAndAndroidMain.dependencies {
-      implementation(projects.ai.discover)
     }
     androidMain.dependencies {
       implementation(libs.androidx.core)
       // Result launchers for the folder and file pickers.
       implementation(libs.androidx.activity.compose)
       implementation(projects.library.core)
-      implementation(projects.library.ktor)
       implementation(projects.library.ftp)
       implementation(projects.library.hls)
       implementation(projects.library.dash)
@@ -137,7 +128,6 @@ kotlin {
       implementation(projects.library.webdav)
       implementation(projects.library.torrent)
       implementation(libs.compose.uiToolingPreview)
-      implementation(libs.ktor.client.okhttp)
     }
     iosMain.dependencies {
       implementation(projects.library.core)

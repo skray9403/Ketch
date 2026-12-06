@@ -13,34 +13,24 @@ import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.state.DeviceHealth
 import com.linroid.ketch.app.state.DiskSpace
 import com.linroid.ketch.app.state.PulseCounts
-import com.linroid.ketch.app.state.SpeedMode
 import com.linroid.ketch.app.state.StatusFilter
 import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.clockLabel
 import com.linroid.ketch.app.state.formatSpace
 import com.linroid.ketch.app.state.isSlowLane
-import com.linroid.ketch.app.state.speedLimitText
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.device_free_space
 import ketch.app.shared.generated.resources.pulse_count_downloading
 import ketch.app.shared.generated.resources.pulse_count_failed
 import ketch.app.shared.generated.resources.pulse_count_waiting
-import ketch.app.shared.generated.resources.pulse_full_speed_until
 import ketch.app.shared.generated.resources.pulse_health_connecting
 import ketch.app.shared.generated.resources.pulse_health_live
 import ketch.app.shared.generated.resources.pulse_health_needs_token
 import ketch.app.shared.generated.resources.pulse_health_not_shared
 import ketch.app.shared.generated.resources.pulse_health_offline
 import ketch.app.shared.generated.resources.pulse_health_sharing
-import ketch.app.shared.generated.resources.pulse_mode_auto
-import ketch.app.shared.generated.resources.pulse_mode_auto_name
-import ketch.app.shared.generated.resources.pulse_mode_capped
-import ketch.app.shared.generated.resources.pulse_mode_full
-import ketch.app.shared.generated.resources.pulse_mode_slow_lane
 import ketch.app.shared.generated.resources.pulse_selected
-import ketch.app.shared.generated.resources.pulse_slow_lane
-import ketch.app.shared.generated.resources.pulse_slow_lane_until
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
@@ -142,54 +132,3 @@ internal fun selectionSummary(rows: List<TaskRow>, selected: Set<TaskKey>): UiTe
 }
 
 /**
- * The limit downloads run at under [mode]: the slow lane's speed (never above the standing
- * cap) while it is in effect, otherwise [cap], the device's own limit.
- */
-internal fun effectiveCap(
-  mode: SpeedMode,
-  cap: SpeedLimit,
-  slowLane: SpeedLimit,
-  standard: SpeedLimit,
-): SpeedLimit = when {
-  mode is SpeedMode.Auto && !mode.slowLane -> standard
-  !mode.isSlowLane -> cap
-  standard.isUnlimited || slowLane.bytesPerSecond < standard.bytesPerSecond -> slowLane
-  else -> standard
-}
-
-/**
- * Label of the speed mode pill: "Full speed", "Capped · 20 MB/s", "Slow lane · 1 MB/s" or
- * "Auto · Slow lane until 18:00", with clock times local to [timeZone].
- *
- * @param limit the limit in effect, from [effectiveCap].
- */
-internal fun speedModeLabelText(
-  mode: SpeedMode,
-  limit: SpeedLimit,
-  now: Instant,
-  timeZone: TimeZone,
-): UiText = when (mode) {
-  SpeedMode.Full -> if (limit.isUnlimited) {
-    Res.string.pulse_mode_full.text()
-  } else {
-    Res.string.pulse_mode_capped.text(speedLimitText(limit))
-  }
-  SpeedMode.SlowLane -> Res.string.pulse_mode_slow_lane.text(speedLimitText(limit))
-  is SpeedMode.Auto -> {
-    val until = mode.until?.let { clockLabel(it, now, timeZone) }
-    val phase = when {
-      mode.slowLane && until != null -> Res.string.pulse_slow_lane_until.text(until)
-      mode.slowLane -> Res.string.pulse_slow_lane.text()
-      until != null -> Res.string.pulse_full_speed_until.text(until)
-      else -> Res.string.pulse_mode_full.text()
-    }
-    Res.string.pulse_mode_auto.text(phase)
-  }
-}
-
-/** Name of [mode] in sentence case, as the popover, menus and messages show it. */
-fun speedModeName(mode: SpeedLimitMode): UiText = when (mode) {
-  SpeedLimitMode.Full -> Res.string.pulse_mode_full.text()
-  SpeedLimitMode.SlowLane -> Res.string.pulse_slow_lane.text()
-  SpeedLimitMode.Auto -> Res.string.pulse_mode_auto_name.text()
-}

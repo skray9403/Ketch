@@ -145,13 +145,11 @@ fun FilesTab(
   modifier: Modifier = Modifier,
   maxHeight: Dp = Dp.Unspecified,
 ) {
-  // Collected so the tab follows what a remote device reports it supports.
-  val presence by state.instanceManager.presence.collectAsState()
   val deviceId = row.key.deviceId
-  val features = remember(presence, deviceId) { state.featuresOf(deviceId) }
+  val features = remember(deviceId) { state.featuresOf(deviceId) }
   // Only a torrent's files can be paged from its device's torrent controls.
   val torrent = row.isTorrent
-  val controller = remember(presence, deviceId, torrent) {
+  val controller = remember(deviceId, torrent) {
     if (torrent) state.torrentControllerOf(deviceId) else null
   }
   val selectable = filesSelectable(row, features)

@@ -54,7 +54,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.state.GroupBy
 import com.linroid.ketch.app.state.ListArrangement
 import com.linroid.ketch.app.state.SortKey
@@ -105,7 +104,7 @@ internal fun StatusTabs(
         label = { it.label.resolve() },
         count = { counts[it] },
         alert = { it == StatusFilter.Failed },
-        shortcut = { KetchCommands.tab(it).shortcutLabel() },
+        shortcut = { null },
       )
     }
     Row(

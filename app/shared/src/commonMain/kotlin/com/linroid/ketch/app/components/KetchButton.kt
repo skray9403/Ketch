@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommand
 import com.linroid.ketch.app.theme.KetchColors
 import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchTheme
@@ -229,27 +228,6 @@ fun KetchIconButton(
       }
     }
   }
-}
-
-/** [KetchIconButton] for [command]: its icon, label and shortcut. */
-@Composable
-fun KetchIconButton(
-  command: KetchCommand,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  icon: KetchIcon = checkNotNull(command.icon) { "${command.id} has no icon" },
-  enabled: Boolean = true,
-  selected: Boolean = false,
-) {
-  KetchIconButton(
-    icon = icon,
-    onClick = onClick,
-    modifier = modifier,
-    enabled = enabled,
-    contentDescription = command.label.resolve(),
-    shortcut = command.shortcutLabel(),
-    selected = selected,
-  )
 }
 
 private class ButtonStyle(val fill: Color, val ink: Color, val border: Color?)

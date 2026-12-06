@@ -7,7 +7,6 @@ import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.api.DownloadTask
 import com.linroid.ketch.api.Segment
 import com.linroid.ketch.app.i18n.load
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.util.FileKind
 import com.linroid.ketch.app.util.FileType
 import com.linroid.ketch.app.util.RowContent
@@ -235,7 +234,6 @@ class TaskListModel(
   query: Flow<String> = flowOf(""),
   arrangement: Flow<ListArrangement> = flowOf(ListArrangement()),
   frozen: Flow<Boolean> = flowOf(false),
-  shown: Flow<DeviceScope> = flowOf(DeviceScope.All),
   private val clock: Clock = Clock.System,
   private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
   dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -256,8 +254,8 @@ class TaskListModel(
   private val resorts = MutableStateFlow(0)
 
   private val frames: StateFlow<Rows> =
-    combine(sources.flatMapLatest(::devices), ticks(), shown) { devices, tick, devicesShown ->
-      Frame(devices, tick, devicesShown)
+    combine(sources.flatMapLatest(::devices), ticks()) { devices, tick ->
+      Frame(devices, tick)
     }
       .sample(UPDATE_INTERVAL)
       .map(::build)
@@ -387,10 +385,7 @@ class TaskListModel(
     speeds.keys.retainAll(seen)
     contexts.keys.retainAll(frame.devices.mapTo(HashSet()) { it.source.deviceId })
     downloading.value = rows.any { it.state is DownloadState.Downloading }
-    val devicesShown = frame.shown
-    val shownRows = if (devicesShown == DeviceScope.All) rows else {
-      rows.filter { devicesShown.includes(it.key.deviceId) }
-    }
+    val shownRows = rows
     // Unchanged rows never reach the view, so wake it to re-sort the order it holds.
     if (resortPending.value && shownRows == lastShown) resorts.value += 1
     lastShown = shownRows
@@ -498,7 +493,7 @@ class TaskListModel(
     val features: Set<String>,
   )
 
-  private class Frame(val devices: List<DeviceSnapshot>, val tick: Long, val shown: DeviceScope)
+  private class Frame(val devices: List<DeviceSnapshot>, val tick: Long)
 
   private class Rows(val all: List<TaskRow> = emptyList(), val shown: List<TaskRow> = emptyList())
 

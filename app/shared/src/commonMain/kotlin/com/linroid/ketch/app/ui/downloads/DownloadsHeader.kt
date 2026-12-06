@@ -58,7 +58,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.IntakeRequest
@@ -162,7 +161,7 @@ internal fun DownloadsHeader(
     }
     if (collapsed) {
       KetchIconButton(
-        command = KetchCommands.Search,
+        icon = KetchIcon.Search,
         onClick = { page.searchOpen = true },
         selected = state.searchQuery.isNotEmpty(),
       )
@@ -266,7 +265,7 @@ private fun DeviceChip(state: AppState, modifier: Modifier = Modifier) {
         interactions = interactions,
         focus = focus,
         onClickLabel = stringResource(Res.string.downloads_switch_device),
-        onClick = { state.showInstanceSelector = true },
+        onClick = {},
       )
       .padding(start = spacing.s1, end = spacing.s2),
   ) {
@@ -310,7 +309,7 @@ private fun SearchField(page: DownloadsPage, fill: Boolean, modifier: Modifier =
     targetValue = if (focused) SearchFocusedWidth else SearchWidth,
     animationSpec = tween(motion.short, easing = motion.easeStandard),
   )
-  val hint = KetchCommands.Palette.shortcutLabel()
+  val hint: String? = null
   if (fill) {
     // Opened over the header by its button or a shortcut: ready to type.
     LaunchedEffect(page) { runCatching { page.searchFocus.requestFocus() } }
@@ -405,17 +404,20 @@ internal fun DownloadsMenu(
   val auto = if (LocalShownDevices.current.several) setOf(TableColumn.Device) else emptySet()
   KetchMenu(expanded = expanded, onDismissRequest = onDismissRequest, offset = offset) {
     item(
-      command = KetchCommands.PauseAll,
+      label = com.linroid.ketch.app.i18n.verbatim("Pause all"),
+      icon = KetchIcon.Pause,
       onClick = { state.pauseAll() },
       enabled = rows.any { it.state.isPausable },
     )
     item(
-      command = KetchCommands.ResumeAll,
+      label = com.linroid.ketch.app.i18n.verbatim("Resume all"),
+      icon = KetchIcon.Play,
       onClick = { state.resumeAll() },
       enabled = rows.any { it.state.isPausedUntilResumed },
     )
     item(
-      command = KetchCommands.RetryFailed,
+      label = com.linroid.ketch.app.i18n.verbatim("Retry failed"),
+      icon = KetchIcon.Retry,
       onClick = { state.retryFailed() },
       enabled = rows.any { it.state is DownloadState.Failed },
     )
@@ -437,7 +439,8 @@ internal fun DownloadsMenu(
     }
     divider()
     item(
-      command = KetchCommands.SelectAll,
+      label = com.linroid.ketch.app.i18n.verbatim("Select all"),
+      icon = KetchIcon.Check,
       onClick = { actions.selectAll() },
       enabled = visible.isNotEmpty(),
     )

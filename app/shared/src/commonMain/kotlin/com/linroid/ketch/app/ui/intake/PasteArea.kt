@@ -48,8 +48,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.input.ShortcutMatcher
 import com.linroid.ketch.app.platform.isMobilePlatform
 import com.linroid.ketch.app.state.IntakeMode
 import com.linroid.ketch.app.state.IntakeSession
@@ -86,7 +84,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PasteArea(
   actions: IntakeActions,
-  matcher: ShortcutMatcher,
   phone: Boolean,
   clipboardLink: ClipboardLink,
   dropping: Boolean,
@@ -138,8 +135,7 @@ internal fun PasteArea(
       modifier = Modifier
         .fillMaxWidth()
         .focusRequester(focus)
-        .onFocusChanged { focused = it.isFocused }
-        .onPreviewKeyEvent { event -> handleInputKey(event, matcher, actions) },
+        .onFocusChanged { focused = it.isFocused },
       decorationBox = { inner ->
         Box {
           if (empty) {
@@ -161,19 +157,7 @@ internal fun PasteArea(
     )
   }
   val field = @Composable { fieldModifier: Modifier ->
-    if (phone) {
-      // A touch tooltip would take the long press that selects text.
-      Box(fieldModifier) { textField() }
-    } else {
-      KetchTooltip(
-        text = KetchCommands.IntakeNewLine.label.resolve(),
-        shortcut = KetchCommands.IntakeNewLine.shortcutLabel(),
-        // Typing a link and pressing ↩ adds it; the chord for another line shows on hover.
-        enabled = !empty,
-        modifier = fieldModifier,
-        content = textField,
-      )
-    }
+    Box(fieldModifier) { textField() }
   }
   Column(
     modifier = Modifier
@@ -263,7 +247,7 @@ private fun PasteButtons(actions: IntakeActions, paste: Boolean, modifier: Modif
       KetchIconButton(
         icon = KetchIcon.Paste,
         contentDescription = stringResource(Res.string.intake_paste_clipboard),
-        shortcut = KetchCommands.PasteLinks.shortcutLabel(),
+        shortcut = null,
         size = KetchButtonSize.Small,
         onClick = actions::paste,
       )
@@ -271,7 +255,7 @@ private fun PasteButtons(actions: IntakeActions, paste: Boolean, modifier: Modif
     KetchIconButton(
       icon = KetchIcon.FileTorrent,
       contentDescription = stringResource(Res.string.intake_open_torrent),
-      shortcut = KetchCommands.IntakeOpenTorrent.shortcutLabel(),
+      shortcut = null,
       size = KetchButtonSize.Small,
       onClick = actions::pickTorrents,
     )

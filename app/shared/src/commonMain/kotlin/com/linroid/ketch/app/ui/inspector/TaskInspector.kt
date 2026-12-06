@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.api.SpeedLimit
-import com.linroid.ketch.api.SpeedLimitMode
 import com.linroid.ketch.app.components.KetchSegmented
 import com.linroid.ketch.app.feedback.MessageLevel
 import com.linroid.ketch.app.i18n.resolve
@@ -56,7 +55,6 @@ import com.linroid.ketch.app.ui.inspector.tabs.InspectorTab
 import com.linroid.ketch.app.ui.inspector.tabs.count
 import com.linroid.ketch.app.ui.inspector.tabs.rememberFeatures
 import com.linroid.ketch.app.ui.inspector.tabs.rememberInspectorTabs
-import com.linroid.ketch.app.ui.pulse.switchSpeedMode
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.inspector_copied_name
 import ketch.app.shared.generated.resources.inspector_copy_failed_name
@@ -231,12 +229,12 @@ private fun TaskView(
   onClose: () -> Unit,
 ) {
   val pulse by state.pulse.state.collectAsState()
-  val rates by state.speedHistory.rates.collectAsState()
+  val rates = emptyMap<TaskKey, List<com.linroid.ketch.app.state.SegmentRate>>()
   val device = rememberDeviceLabel(state, row)
   val copier = rememberCopier(state)
   val cap = pulse.devices.firstOrNull { it.deviceId == row.key.deviceId }?.cap
     ?: SpeedLimit.Unlimited
-  val slowLane = row.key.deviceId == LOCAL_DEVICE_ID && pulse.mode.isSlowLane
+  val slowLane = false
   val reason = inspectorReason(row, slowLane, cap, runner.isFileMissing(row))
   val stalled = remember(rates, row.key) {
     rates[row.key].orEmpty().filter { it.stalledFor != null }.mapTo(HashSet()) { it.start }
@@ -312,10 +310,10 @@ private fun runReason(
 ) {
   when (action) {
     ReasonAction.Reconnect -> runner.run(RowAction.Reconnect, listOf(row))
-    ReasonAction.FullSpeed -> state.switchSpeedMode(SpeedLimitMode.Full)
+    ReasonAction.FullSpeed -> Unit
     ReasonAction.RemoveLimit -> runner.setSpeedLimit(listOf(row), SpeedLimit.Unlimited)
     ReasonAction.SpeedSettings -> {
-      state.openSettings(SettingsTarget(SettingsTarget.Page.Speed, row.key.deviceId))
+      state.openSettings(SettingsTarget(SettingsTarget.Page.Downloads, row.key.deviceId))
     }
   }
 }

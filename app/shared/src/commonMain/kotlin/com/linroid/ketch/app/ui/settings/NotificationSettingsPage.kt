@@ -14,7 +14,6 @@ import com.linroid.ketch.app.components.KetchSwitch
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.detail
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.LocalSystemNotifications
@@ -337,7 +336,6 @@ private fun DeviceMutesGroup(
         val notify = notifiesAbout(entry, muted)
         val toggle = { on: Boolean ->
           onChange(entry.deviceId, on)
-          if (on && entry is RemoteInstance) state.instanceManager.setWatched(entry, true)
         }
         SettingsRow(
           title = entry.displayName.resolve(),
@@ -362,7 +360,7 @@ private fun DeviceMutesGroup(
 
 /** Whether [device]'s events are reported: not [muted], and for a remote device, watched. */
 internal fun notifiesAbout(device: InstanceEntry, muted: List<String>): Boolean =
-  device.deviceId !in muted && (device !is RemoteInstance || device.remoteConfig.watch)
+  device.deviceId !in muted
 
 @Composable
 private fun ModeSegmented(value: NotificationMode, onSelect: (NotificationMode) -> Unit) {

@@ -93,12 +93,6 @@ class QuickAddActivity : ComponentActivity() {
         Intent.ACTION_VIEW -> viewedLink(intent)?.let { incoming.offerLink(it, LinkSource.OpenUrl) }
         else -> sharedText(intent)?.let { incoming.offerText(it, LinkSource.Share) }
       } == true
-      // A shared pairing link is confirmed in the app, which is where devices are managed.
-      for (pairing in incoming.pendingPairings.value) {
-        val open = Intent(Intent.ACTION_VIEW, pairing.link.toUri(), this, MainActivity::class.java)
-        startActivity(open)
-        incoming.complete(pairing)
-      }
       if (incoming.pendingLinks.value.isEmpty()) {
         if (!offered) Toast.makeText(this, R.string.quick_add_no_link, Toast.LENGTH_SHORT).show()
         finish()

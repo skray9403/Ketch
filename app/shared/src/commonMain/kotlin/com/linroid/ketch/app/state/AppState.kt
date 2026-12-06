@@ -37,18 +37,11 @@ import com.linroid.ketch.app.i18n.joinText
 import com.linroid.ketch.app.i18n.sizeText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
-import com.linroid.ketch.app.input.KetchCommand
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.instance.DevicePresence
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.instance.DiscoveredServer
 import com.linroid.ketch.app.instance.EmbeddedFeatures
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
 import com.linroid.ketch.app.instance.InstanceManager
-import com.linroid.ketch.app.instance.LanServerDiscovery
-import com.linroid.ketch.app.instance.RemoteInstance
-import com.linroid.ketch.app.instance.ServerState
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.instance.toPulseScope
 import com.linroid.ketch.app.platform.DroppedFile
@@ -64,7 +57,6 @@ import com.linroid.ketch.app.util.extractFilename
 import com.linroid.ketch.app.util.toCopy
 import com.linroid.ketch.app.util.transferSummary
 import com.linroid.ketch.config.IntakePreferences
-import com.linroid.ketch.remote.ConnectionState
 import com.linroid.ketch.torrent.api.TorrentController
 import com.linroid.ketch.torrent.api.TorrentFeatures
 import com.linroid.ketch.torrent.api.TorrentInterest
@@ -210,16 +202,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-sealed interface DiscoveryState {
-  data object Idle : DiscoveryState
-  data class Discovering(
-    val servers: List<DiscoveredServer> = emptyList(),
-  ) : DiscoveryState
-  data class Finished(
-    val servers: List<DiscoveredServer>,
-  ) : DiscoveryState
-  data class Error(val text: UiText) : DiscoveryState
-}
 
 sealed interface ResolveState {
   data object Idle : ResolveState
@@ -231,10 +213,7 @@ sealed interface ResolveState {
 
 /** Id of this device in [TaskKey]s: [LOCAL_DEVICE_ID] for the embedded one, else `host:port`. */
 val InstanceEntry.deviceId: String
-  get() = when (this) {
-    is RemoteInstance -> "${remoteConfig.host}:${remoteConfig.port}"
-    else -> LOCAL_DEVICE_ID
-  }
+  get() = LOCAL_DEVICE_ID
 
 /**
  * App state shared by every screen: the devices, the tasks of the device shown or of every
@@ -264,76 +243,23 @@ class AppState(
   val instanceManager: InstanceManager,
   private val scope: CoroutineScope,
   val appSettings: AppSettingsController = AppSettingsController(),
-  val aiSettings: AiSettingsController = AiSettingsController(),
   val incoming: IncomingDownloads = IncomingDownloads(),
   val messages: MessageCenter = MessageCenter(),
   val clock: Clock = Clock.System,
   unreadableFiles: UnreadableFiles = UnreadableFiles(),
-  discoverHistory: DiscoverHistoryStore = InMemoryDiscoverHistoryStore(),
   listDispatcher: CoroutineDispatcher = Dispatchers.Default,
   val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
-  finishActions: FinishActions? = null,
 ) {
   private val log = KetchLogger("AppState")
-  private val lanServerDiscovery = LanServerDiscovery()
 
-  /**
-   * What happens once this device's downloads finish; `null` where the host can do nothing then,
-   * or where this app runs no downloads of its own.
-   */
-  val whenDownloadsFinish: WhenDownloadsFinish? =
-    finishActions?.takeIf { instanceManager.embedded != null }
-      ?.let { WhenDownloadsFinish(it, messages, scope) }
-
-  /** Undo for removals, clearing, discarding progress, moves and bulk pauses. */
   val pendingOps: PendingOps = PendingOps(scope)
 
-  /** AI discovery sessions, their searches and the requests to open websites they wait on. */
-  val aiDiscover: AiDiscoverController =
-    AiDiscoverController(aiSettings, scope, discoverHistory, clock, devices = ::discoverDevices)
-
-  /**
-   * Whether Settings › Sharing of this device shows in a window in front, as the page reports
-   * it: pairing requests and whether pairing is on show there, and elsewhere a toast and a
-   * banner tell about them.
-   */
-  var sharingShown by mutableStateOf(false)
-
-  /** How many requests to open a website wait for the user's answer, for Discover's badge. */
-  val discoverWaitingCount: Int get() = aiDiscover.approvals.size
-
-  val activeApi: StateFlow<KetchApi> =
-    instanceManager.activeApi
-  val activeInstance: StateFlow<InstanceEntry?> =
-    instanceManager.activeInstance
+  val activeApi: StateFlow<KetchApi> = instanceManager.activeApi
+  val activeInstance: StateFlow<InstanceEntry?> = instanceManager.activeInstance
   val instances: StateFlow<List<InstanceEntry>> =
-    instanceManager.instances
-  val serverState: StateFlow<ServerState> =
-    instanceManager.serverState
+    MutableStateFlow(listOfNotNull(instanceManager.localEntry)).asStateFlow()
 
-  val connectionState: StateFlow<ConnectionState?> =
-    activeInstance.flatMapLatest { instance ->
-      when (instance) {
-        is RemoteInstance -> instance.connectionState
-        else -> MutableStateFlow(null)
-      }
-    }.stateIn(
-      scope,
-      SharingStarted.WhileSubscribed(5000),
-      null
-    )
-
-  /**
-   * Which devices the app shows: the active one, or every device at once (see
-   * [showAllDevices]). New downloads go to the active device either way.
-   */
-  val deviceScope: StateFlow<DeviceScope> = instanceManager.deviceScope
-
-  /** The devices the app shows, in the order of [instances]. */
-  val shownInstances: StateFlow<List<InstanceEntry>> =
-    combine(instances, activeInstance, deviceScope) { entries, active, shown ->
-      if (shown == DeviceScope.All) entries else listOfNotNull(active)
-    }.stateIn(scope, SharingStarted.Eagerly, listOfNotNull(activeInstance.value))
+  val shownInstances: StateFlow<List<InstanceEntry>> = instances
 
   /** Tasks of the shown devices, without the ones a pending operation hides. */
   val tasks: StateFlow<List<DownloadTask>> =
@@ -375,7 +301,6 @@ class AppState(
   /** Whether the add sheet shows, which it does while [intakeRequest] is set. */
   val showAddDialog: Boolean get() = intakeRequest != null
   var showInstanceSelector by mutableStateOf(false)
-  var showAddRemoteDialog by mutableStateOf(false)
 
   /** The opened file the add dialog shows, or null when the user types a URL. */
   var openedDownload by mutableStateOf<IncomingDownload.Ready?>(null)
@@ -410,7 +335,6 @@ class AppState(
    * A command only the window's shell runs, such as the command palette picked from the macOS
    * menu bar; the shell runs it and clears this with [shellCommandHandled].
    */
-  var shellCommand by mutableStateOf<KetchCommand?>(null)
     private set
 
   /** A Discover search the shell should navigate to, cleared with [discoverRequestHandled]. */
@@ -508,14 +432,8 @@ class AppState(
   var instanceSettings by mutableStateOf(settingsForActive())
     private set
 
-  var discoveryState by mutableStateOf<DiscoveryState>(
-    DiscoveryState.Idle
   )
     private set
-  private var discoveryJob: Job? = null
-  private var switchingInstance by mutableStateOf<InstanceEntry?>(null)
-  var unauthorizedInstance by
-    mutableStateOf<RemoteInstance?>(null)
   var resolveState by mutableStateOf<ResolveState>(
     ResolveState.Idle
   )
@@ -532,35 +450,14 @@ class AppState(
   internal var droppedFileApi: KetchApi? = null
     private set
 
-  /** Speed mode of the embedded device, which its engine runs; `null` without one. */
-  val speedMode: SpeedModeController? get() = instanceManager.embeddedSpeedMode
-
-  /** Speed mode of each device that runs them, by device id. */
-  private val speedModes: Flow<Map<String, SpeedMode>> =
-    instanceManager.speedModes.flatMapLatest { controllers ->
-      if (controllers.isEmpty()) {
-        flowOf(emptyMap())
-      } else {
-        combine(controllers.map { (id, c) -> c.mode.map { id to it } }) { it.toMap() }
-      }
-    }
-
-  // Every device is listed and watched, shown or not, so switching keeps each device's speed
-  // samples, histories and timelines. Built on the main thread, which owns the settings cache;
-  // the models collect them elsewhere.
   private val listSources: StateFlow<List<TaskListSource>> =
-    combine(instances, snapshotFlow { aiSettings.offered }) { entries, discover ->
-      entries.map { listSourceOf(it, discover) }
-    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    instances.map { entries -> entries.map { listSourceOf(it) } }
+      .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
   private val pulseSources: StateFlow<List<PulseSource>> =
     instances.map { entries -> entries.map(::pulseSourceOf) }
       .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-  /**
-   * Rows of the shown devices' tasks, and the tab, search and order the Downloads list shows.
-   * It keeps rows for the other devices too, in [TaskListModel.allRows].
-   */
   val taskList: TaskListModel = TaskListModel(
     sources = listSources,
     scope = scope,
@@ -568,32 +465,15 @@ class AppState(
     query = searchState.flow,
     arrangement = arrangementState.flow,
     frozen = frozenState.flow,
-    shown = shownScope(),
     clock = clock,
     dispatcher = listDispatcher,
   )
 
-  /** Speed of each task of every device once a second, for the inspector's Activity chart. */
-  val speedHistory: SpeedHistoryStore =
-    SpeedHistoryStore(taskList.allRows, scope, clock, timeSource)
-
-  /**
-   * The add sheet's sessions. They run in the app scope, so adding, or a torrent's file list
-   * left to load in the background, outlives the sheet and the screen that showed it.
-   */
   val intake: IntakeController by lazy { IntakeController(this, scope) }
 
-  /**
-   * Speed, counts, speed limit, free space and health of the shown devices. Every device is
-   * watched, so each keeps its speed history while another one shows.
-   */
   val pulse: PulseModel = PulseModel(
     sources = pulseSources,
-    pulseScope = shownScope().map { it.toPulseScope() },
-    mode = combine(activeInstance, deviceScope, speedModes) { entry, shown, modes ->
-      val deviceId = if (shown == DeviceScope.All) LOCAL_DEVICE_ID else entry?.deviceId
-      modes[deviceId] ?: SpeedMode.Full
-    },
+    pulseScope = flowOf(PulseScope.AllDevices),
     scope = scope,
   )
 
@@ -618,29 +498,16 @@ class AppState(
   // Devices named by the last add of each kind this session, by device id.
   private val lastTargets = mutableMapOf<IntakeKind, String>()
 
-  // Download settings other devices change through this device's server are saved, and shown,
-  // as its own Settings page saves its changes; one at a time with those, on this scope.
-  private val sharedConfig: AutoCloseable = instanceManager.followSharedConfig { config ->
-    scope.async {
-      instances.value.firstOrNull { it is EmbeddedInstance }?.let(::settingsFor)
-        ?.acceptShared(config)
-    }.await()
-  }
-
   init {
     scope.launch {
-      // Opened files, then links handed to the app, show one at a time in the add dialog, and
-      // wait for a backend if none is connected. Pending ones survive a recreated UI and show
-      // again.
       combine(incoming.pending, incoming.pendingLinks, activeInstance) { files, links, entry ->
         Triple(files.firstOrNull(), links.firstOrNull(), entry != null)
       }.collect { (file, links, connected) ->
-        // What the dialog showed leaves the queue once the dialog closes on it.
         if (openedDownload != file) openedDownload = null
         if (openedLinks != links) openedLinks = null
         when {
           file == null && links == null -> Unit
-          !connected -> showAddRemoteDialog = true
+          !connected -> Unit
           openedDownload != null || openedLinks != null -> Unit
           file != null -> {
             openedDownload = file
@@ -654,15 +521,6 @@ class AppState(
         }
       }
     }
-    scope.launch { announceApprovals() }
-    val embedded = instanceManager.embedded
-    if (whenDownloadsFinish != null && embedded != null) {
-      scope.launch {
-        whenDownloadsFinish.follow(ForegroundPolicy.statuses(embedded.tasks, serverState))
-      }
-    }
-    scope.launch { announcePairingRequests() }
-    scope.launch { endPairingWindows() }
     scope.launch {
       incoming.failures.collect {
         postError(Res.string.feedback_open_failed.text(it.label), detail = it.reason)
@@ -678,47 +536,11 @@ class AppState(
       }
     }
     scope.launch {
-      instances.collect { entries -> settingsCache.keys.retainAll(entries.toSet()) }
-    }
-    scope.launch {
-      // Picking another device to work on picks where adds go, until another add says otherwise.
-      activeInstance.drop(1).collect { lastTargets.clear() }
-    }
-    scope.launch {
-      // Every shown device's limits explain why its queued tasks wait, including devices added
-      // while every device shows.
-      val loaded = mutableSetOf<InstanceEntry>()
-      combine(deviceScope, instances) { shown, entries ->
-        entries.takeIf { shown == DeviceScope.All }
-      }.collect { entries ->
-        if (entries == null) {
-          loaded.clear()
-          return@collect
-        }
-        entries.filter { it != activeInstance.value && loaded.add(it) }
-          .forEach { settingsFor(it).loadDownload() }
-      }
-    }
-    scope.launch {
-      // Other devices may change the embedded device's torrent settings through its server.
       instances.value.firstOrNull { it is EmbeddedInstance }?.let(::settingsFor)
         ?.followEngineTorrent()
     }
-    scope.launch {
-      // A speed mode changes its device's limit; read it back for the speed readout.
-      instanceManager.speedModes.flatMapLatest { controllers ->
-        controllers.values.map { controller ->
-          controller.state.map { it?.limit }.distinctUntilChanged().drop(1)
-            .map { controller.deviceId }
-        }.merge()
-      }.collect { deviceId -> settingsOf(deviceId)?.loadDownload() }
-    }
   }
 
-  /**
-   * Settings controller of [entry], built once per device, so Settings can edit any connected
-   * device without switching to it.
-   */
   fun settingsFor(entry: InstanceEntry): InstanceSettingsController =
     settingsCache.getOrPut(entry) {
       InstanceSettingsController(
@@ -728,29 +550,10 @@ class AppState(
         applyTorrent = instanceManager::applyTorrentSettings,
         trackerList = instanceManager.trackerList,
         refreshTrackerList = instanceManager::refreshTrackerList,
-        savedSpeedLimit = { config -> standingCap(config.speedLimit) },
         engineTorrent = instanceManager.torrentEngineSettings.takeIf { entry is EmbeddedInstance },
       )
     }
 
-  // The embedded device's cap when the slow lane lets go: its live limit at full speed, else
-  // the one the speed mode keeps for then.
-  private fun standingCap(live: SpeedLimit): SpeedLimit {
-    val settings = speedMode?.settings?.value ?: return live
-    return if (settings.mode == SpeedLimitMode.Full) live else settings.standard
-  }
-
-  /** [deviceScope], naming the active device when it shows alone. */
-  private fun shownScope(): Flow<DeviceScope> =
-    combine(activeInstance, deviceScope) { active, shown ->
-      if (shown == DeviceScope.All) {
-        shown
-      } else {
-        DeviceScope.Single(active?.deviceId ?: LOCAL_DEVICE_ID)
-      }
-    }.distinctUntilChanged()
-
-  /** Settings controller of the device with [deviceId], or `null` when it is not configured. */
   fun settingsOf(deviceId: String): InstanceSettingsController? =
     instances.value.firstOrNull { it.deviceId == deviceId }?.let(::settingsFor)
 
@@ -769,7 +572,6 @@ class AppState(
    */
   fun openIntake(request: IntakeRequest = IntakeRequest()) {
     if (activeInstance.value == null) {
-      showAddRemoteDialog = true
       return
     }
     if (request != intakeRequest) resetResolveState()
@@ -805,15 +607,6 @@ class AppState(
     shortcutsRequested = false
   }
 
-  /** Asks the window's shell to run [command], which needs the shell's own state. */
-  fun runInShell(command: KetchCommand) {
-    shellCommand = command
-  }
-
-  /** Marks [shellCommand] as run. */
-  fun shellCommandHandled() {
-    shellCommand = null
-  }
 
   /** Pending webpage URL to open inside the in-app Chrome-style Browser tab. */
   var pendingBrowserUrl: String? by mutableStateOf(null)
@@ -824,208 +617,11 @@ class AppState(
     settingsRequest = null
   }
 
-  /** Fills Discover with [request], starts the search and asks the shell to show Discover. */
-  fun openDiscover(request: DiscoverRequest) {
-    aiDiscover.discover(request)
-    discoverRequest = request
-  }
-
-  /** Marks [discoverRequest] as shown. */
-  fun discoverRequestHandled() {
-    discoverRequest = null
-  }
-
-  /** Shows the Discover session with [sessionId]. */
-  fun showDiscover(sessionId: String) {
-    aiDiscover.open(sessionId)
-    runInShell(KetchCommands.Discover)
-  }
-
-  /**
-   * Discards [urls] from the shown Discover session's results, with Undo in a toast and in the
-   * command palette.
-   */
-  fun discardDiscovered(urls: Collection<String>) {
-    val sessionId = aiDiscover.currentId ?: return
-    val discarded = aiDiscover.discard(urls, sessionId)
-    if (discarded.isEmpty()) return
-    val op = pendingOps.register(Res.string.discover_undo_discard.text(), undo = {
-      aiDiscover.restore(discarded, sessionId)
-    })
-    messages.postFeedback(
-      level = MessageLevel.Info,
-      title = Res.plurals.discover_discarded.text(discarded.size),
-      actions = listOf(undoAction(op)),
-    )
-  }
-
-  /** Shows [urls] again in the shown Discover session's results. */
-  fun restoreDiscovered(urls: Collection<String>) {
-    aiDiscover.restore(urls)
-  }
-
-  /** Deletes the Discover session with [sessionId], with Undo, which puts it back unopened. */
-  fun deleteDiscoverSession(sessionId: String) {
-    val removed = aiDiscover.delete(sessionId) ?: return
-    val op = pendingOps.register(Res.string.discover_undo_delete.text(), undo = {
-      aiDiscover.reinsert(removed)
-    })
-    messages.postFeedback(
-      level = MessageLevel.Info,
-      title = Res.string.discover_deleted.text(removed.title),
-      actions = listOf(undoAction(op)),
-    )
-  }
-
-  /** Deletes every Discover session that is not running, with Undo. */
-  fun clearDiscoverHistory() {
-    val removed = aiDiscover.clearHistory()
-    if (removed.isEmpty()) return
-    val op = pendingOps.register(Res.string.discover_undo_clear_history.text(), undo = {
-      removed.forEach(aiDiscover::reinsert)
-    })
-    messages.postFeedback(
-      level = MessageLevel.Info,
-      title = Res.plurals.discover_history_cleared.text(removed.size),
-      actions = listOf(undoAction(op)),
-    )
-  }
-
-  /**
-   * Switches Discover off, which stops its searches and hides its page, with Undo, which switches
-   * it back on and shows it again. Settings switches it on later.
-   */
-  fun turnOffDiscover() {
-    aiSettings.setEnabled(false)
-    messages.postFeedback(
-      level = MessageLevel.Info,
-      title = Res.string.discover_turned_off.text(),
-      detail = Res.string.discover_turned_off_detail.text(),
-      actions = listOf(
-        MessageAction(Res.string.action_undo.text()) {
-          aiSettings.setEnabled(true)
-          runInShell(KetchCommands.Discover)
-        },
-      ),
-    )
-  }
-
-  /**
-   * The devices a Discover search is for: this one, which runs the search, and the one its
-   * results go to, [targetId] or else the active one, as they last reported their systems.
-   */
-  private fun discoverDevices(targetId: String?): AiSearchDevices {
-    val target = instances.value.firstOrNull { it.deviceId == targetId } ?: activeInstance.value
-    val presence = instanceManager.presence.value
-    return AiSearchDevices(
-      user = presence.firstOrNull { it.entry is EmbeddedInstance }?.searchDevice(),
-      download = presence.firstOrNull { it.deviceId == target?.deviceId }?.searchDevice(),
-    )
-  }
-
-  /**
-   * Posts a toast for each request to open a website that waits while Discover does not show its
-   * session in a window in front, with Review, which shows it; the host may also raise a system
-   * notification. Once the request is answered or ends, or its session shows with the request's
-   * card, the toast leaves the screen and the activity history, where Review would show a
-   * session with nothing to answer.
-   *
-   * A request whose card showed gets no toast while only its window is out of front, as when the
-   * user switches to another app or the Settings window, so looking away from a card the user
-   * read never posts it again; another page or chat does post it. Only a request's first toast
-   * asks for a system notification, so each request raises one at most.
-   */
-  private suspend fun announceApprovals() {
-    val toasts = mutableMapOf<String, Long>()
-    // Requests that still wait whose card showed in a window in front.
-    val seen = mutableSetOf<String>()
-    // Requests that still wait whose toast asked for a system notification.
-    val notified = mutableSetOf<String>()
-    snapshotFlow {
-      val shownId = aiDiscover.currentId.takeIf { aiDiscover.shown }
-      Triple(aiDiscover.approvals, shownId, aiDiscover.inFront)
-    }.collect { (approvals, shownId, inFront) ->
-      val waiting = approvals.mapTo(mutableSetOf()) { it.id }
-      seen.retainAll(waiting)
-      notified.retainAll(waiting)
-      toasts.keys.filter { it !in waiting }.forEach { id ->
-        toasts.remove(id)?.let(messages::withdraw)
-      }
-      for (approval in approvals) {
-        val sessionShown = shownId != null && approval.sessionId == shownId
-        if (sessionShown && inFront) {
-          seen += approval.id
-          toasts.remove(approval.id)?.let(messages::withdraw)
-          continue
-        }
-        if (approval.id in toasts || sessionShown && approval.id in seen) continue
-        toasts[approval.id] = messages.post(
-          level = MessageLevel.Info,
-          title = Res.string.discover_needs_ok.text(approval.request.host),
-          actions = listOf(
-            MessageAction(Res.string.action_review.text()) { showDiscover(approval.sessionId) },
-          ),
-          toast = ToastMode.Sticky,
-          notify = notified.add(approval.id),
-        ).id
-      }
-    }
-  }
-
-  /**
-   * Posts a toast for each device that asks to pair with this one while Settings › Sharing does
-   * not show it in a window in front, with Review, which opens Sharing, where the owner answers.
-   * Once the request is answered or ends, or Sharing shows it, the toast leaves the screen and
-   * the activity history. The hosts notify about requests while the app is not in front
-   * ([com.linroid.ketch.app.feedback.PairingNotices]), so the toasts never do.
-   */
-  private suspend fun announcePairingRequests() {
-    val requests = instanceManager.pairingRequests
-    val toasts = mutableMapOf<Long, Long>()
-    combine(requests.pending, snapshotFlow { sharingShown }, ::Pair)
-      .collect { (asks, shown) ->
-        val waiting = asks.mapTo(HashSet()) { it.id }
-        toasts.keys.filter { it !in waiting || shown }.forEach { id ->
-          toasts.remove(id)?.let(messages::withdraw)
-        }
-        if (shown) return@collect
-        for (ask in asks) {
-          if (ask.id in toasts) continue
-          toasts[ask.id] = messages.post(
-            level = MessageLevel.Info,
-            title = Res.string.notify_pairing_title.text(ask.name, localDeviceNounInSentence()),
-            actions = listOf(
-              MessageAction(Res.string.action_review.text()) {
-                openSettings(SettingsTarget(SettingsTarget.Page.Sharing, LOCAL_DEVICE_ID))
-              },
-            ),
-            toast = ToastMode.Sticky,
-          ).id
-        }
-      }
-  }
-
-  /** Turns pairing off once its window ends, so the page and the banner stop showing it. */
-  private suspend fun endPairingWindows() {
-    val requests = instanceManager.pairingRequests
-    requests.openUntil.collectLatest {
-      while (true) delay(requests.timeLeft() ?: break)
-      requests.closeIfEnded()
-    }
-  }
-
-  /** Shows [key] in the inspector, or clears it with `null`. */
   fun inspect(key: TaskKey?) {
     inspectedTask = key
   }
 
-  /**
-   * Shows the files of [key]'s torrent in the inspector, on the Downloads page, to choose which
-   * to download; switches to its device when it is not shown.
-   */
   fun chooseFiles(key: TaskKey) {
-    val entry = instances.value.firstOrNull { it.deviceId == key.deviceId }
-    if (entry != null && entry !in shownInstances.value) switchInstance(entry)
     showDownloads()
     inspectedTask = key
     filesRequest = key
@@ -1067,7 +663,6 @@ class AppState(
    */
   fun countryDatabaseOf(deviceId: String): CountryDatabase? {
     val entry = instances.value.firstOrNull { it.deviceId == deviceId } ?: return null
-    if (entry is RemoteInstance && KetchFeatures.COUNTRIES !in featuresOf(deviceId)) return null
     return entry.instance.controller(CountryDatabase)
   }
 
@@ -1203,7 +798,6 @@ class AppState(
   fun quickAdd(urls: List<String>, target: InstanceEntry? = quickAddTarget()): Job =
     scope.launch {
       val entry = target ?: run {
-        showAddRemoteDialog = true
         return@launch
       }
       val defaults = appSettings.ui.intake[entry.deviceId] ?: IntakePreferences()
@@ -1235,100 +829,13 @@ class AppState(
    * Shows [instance] alone and makes it the target of new downloads. Picking the active device
    * while every device shows goes back to showing it alone.
    */
-  fun switchInstance(instance: InstanceEntry) {
-    val shown = instance == activeInstance.value && deviceScope.value != DeviceScope.All
-    if (shown || switchingInstance != null) return
-    switchingInstance = instance
-    scope.launch {
-      try {
-        instanceManager.switchTo(instance)
-        showInstanceSelector = false
-        appSettings.saveUi { it.copy(lastDeviceId = instance.deviceId) }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        log.w { "Couldn't switch to ${instance.label}: ${e.describeCauses()}" }
-        postError(Res.string.feedback_switch_failed.text(instance.label), e.detail(), cause = e)
-      } finally {
-        switchingInstance = null
-      }
-    }
-  }
+  fun lastTarget(kind: IntakeKind): InstanceEntry? = activeInstance.value
 
-  /**
-   * Shows the downloads of every device at once (`⌘⌥0`); the active device stays the target of
-   * new downloads. Returns `false`, and changes nothing, with fewer than
-   * [DeviceScope.MIN_DEVICES] devices.
-   */
-  fun showAllDevices(): Boolean {
-    val shown = instanceManager.showAllDevices()
-    if (shown) showInstanceSelector = false
-    return shown
-  }
-
-  /**
-   * The device downloads of [kind] were last added to this session, while it is still
-   * configured; `null` before the first add.
-   */
-  fun lastTarget(kind: IntakeKind): InstanceEntry? =
-    lastTargets[kind]?.let { id -> instances.value.firstOrNull { it.deviceId == id } }
-
-  /** Remembers [target] as where downloads of [kind] go, for the rest of the session. */
   fun rememberTarget(kind: IntakeKind, target: InstanceEntry) {
     lastTargets[kind] = target.deviceId
   }
 
-  /**
-   * Where a link added without the sheet goes: the active device, or under All devices the
-   * device links were last added to.
-   */
-  fun quickAddTarget(): InstanceEntry? {
-    val active = activeInstance.value
-    if (deviceScope.value != DeviceScope.All) return active
-    return lastTarget(IntakeKind.Links) ?: active
-  }
-
-  fun discoverRemoteServers(port: Int = 8642) {
-    if (discoveryState is DiscoveryState.Discovering) return
-    discoveryState = DiscoveryState.Discovering()
-    discoveryJob = scope.launch {
-      try {
-        val servers = withContext(Dispatchers.Default) {
-          lanServerDiscovery.discover(port)
-        }
-        discoveryState = DiscoveryState.Finished(servers)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        discoveryState = DiscoveryState.Error(
-          e.detail() ?: Res.string.feedback_discovery_failed.text()
-        )
-      }
-    }
-  }
-
-  fun resetDiscovery() {
-    discoveryJob?.cancel()
-    discoveryJob = null
-    discoveryState = DiscoveryState.Idle
-  }
-
-  fun removeInstance(instance: InstanceEntry) {
-    scope.launch {
-      try {
-        instanceManager.removeInstance(instance)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        log.w { "Couldn't remove ${instance.label}: ${e.describeCauses()}" }
-        postError(
-          Res.string.feedback_remove_device_failed.text(instance.label),
-          e.detail(),
-          cause = e,
-        )
-      }
-    }
-  }
+  fun quickAddTarget(): InstanceEntry? = activeInstance.value
 
   /**
    * Runs [block] in the app scope, so closing the control that started it cancels neither the
@@ -1490,7 +997,7 @@ class AppState(
    */
   fun clearMissing(files: FileActions, targets: List<InstanceEntry> = shownInstances.value): Job =
     scope.launch {
-      val finished = targets.filter { it !is RemoteInstance }.flatMap { entry ->
+      val finished = targets.flatMap { entry ->
         visibleTasks(entry).filter { it.state.value is DownloadState.Completed }
       }
       val checked = supervisorScope {
@@ -1731,15 +1238,6 @@ class AppState(
   ) {
     val outgoing = tasks.filter { deviceOf(it)?.instance !== target.instance }
     if (outgoing.isEmpty()) return
-    val warning = if (target is RemoteInstance) {
-      credentialWarningText(outgoing.map { it.requestState.value.headers }, deviceNameOf(target))
-    } else {
-      null
-    }
-    if (warning != null && !confirmed) {
-      sendConfirmation = SendConfirmation(outgoing, target, move, warningText = warning)
-      return
-    }
     send(outgoing, target, move)
   }
 
@@ -1840,7 +1338,6 @@ class AppState(
    * it is not shown already, such as under All devices.
    */
   internal fun showOn(target: InstanceEntry, task: DownloadTask?) {
-    if (target !in shownInstances.value) switchInstance(target)
     showDownloads()
     task?.let { inspect(TaskKey(target.deviceId, it.taskId)) }
   }
@@ -1936,8 +1433,6 @@ class AppState(
    */
   fun close() {
     pendingOps.flush()
-    aiDiscover.close()
-    sharedConfig.close()
   }
 
   /** The device that runs [task]: the one whose task list holds it, else the active one. */
@@ -1954,24 +1449,9 @@ class AppState(
    * everything for the engine inside this app, nothing until a remote device's status has been
    * read.
    */
-  fun featuresOf(deviceId: String): Set<String> {
-    val entry = instances.value.firstOrNull { it.deviceId == deviceId } ?: return emptySet()
-    if (entry !is RemoteInstance) return EmbeddedFeatures
-    return instanceManager.presence.value.firstOrNull { it.deviceId == deviceId }
-      ?.status?.features.orEmpty()
-  }
+  fun featuresOf(deviceId: String): Set<String> = EmbeddedFeatures
 
-  /** [featuresOf] the device of [entry], as it changes. */
-  internal fun featuresFlow(entry: InstanceEntry): Flow<Set<String>> {
-    // The embedded engine is this build of Ketch, which supports everything it lists.
-    if (entry !is RemoteInstance) return flowOf(EmbeddedFeatures)
-    val deviceId = entry.deviceId
-    return instanceManager.presence
-      .map { devices ->
-        devices.firstOrNull { it.deviceId == deviceId }?.status?.features.orEmpty()
-      }
-      .distinctUntilChanged()
-  }
+  internal fun featuresFlow(entry: InstanceEntry): Flow<Set<String>> = flowOf(EmbeddedFeatures)
 
   /**
    * The tasks of [keys] on the devices that hold them, in that order, such as rows dragged onto
@@ -1995,22 +1475,17 @@ class AppState(
     }
   }
 
-  private fun listSourceOf(entry: InstanceEntry, canDiscover: Boolean): TaskListSource {
+  private fun listSourceOf(entry: InstanceEntry): TaskListSource {
     val settings = settingsFor(entry)
-    val remote = entry is RemoteInstance
     return TaskListSource(
       deviceId = entry.deviceId,
       device = DeviceInfo(
         name = entry.displayName,
-        capabilities = if (remote) {
-          RowCapabilities.remote(canDiscover = canDiscover)
-        } else {
-          RowCapabilities.local(canDiscover = canDiscover)
-        },
+        capabilities = RowCapabilities.local(canDiscover = false),
       ),
       tasks = visibleTasksOf(entry),
       config = snapshotFlow { settings.download },
-      slowLane = speedModes.map { it[entry.deviceId]?.isSlowLane == true }.distinctUntilChanged(),
+      slowLane = flowOf(false),
       features = featuresFlow(entry),
     )
   }
@@ -2023,20 +1498,13 @@ class AppState(
       tasks = visibleTasksOf(entry),
       config = snapshotFlow { settings.download },
       status = entry.instance::status,
-      health = when (entry) {
-        is RemoteInstance -> entry.connectionState.map { it.toDeviceHealth() }
-        else -> serverState.map { it.toDeviceHealth() }
-      },
+      health = flowOf(DeviceHealth.Local()),
       features = featuresFlow(entry),
     )
   }
 
-  private fun connectionSourceOf(entry: InstanceEntry): Flow<ConnectionSource> {
-    val online = when (entry) {
-      is RemoteInstance -> entry.connectionState.map { it == ConnectionState.Connected }
-      else -> flowOf(true)
-    }
-    return combine(featuresFlow(entry), online.distinctUntilChanged()) { features, up ->
+  private fun connectionSourceOf(entry: InstanceEntry): Flow<ConnectionSource> =
+    featuresFlow(entry).map { features ->
       ConnectionSource(
         deviceId = entry.deviceId,
         name = entry.displayName,
@@ -2582,11 +2050,3 @@ private fun DownloadRequest.forDevice(): DownloadRequest {
   return copy(destination = portable, resolvedSource = null)
 }
 
-/**
- * The device's system for a Discover search: from its last status, else, for a remote device not
- * read since the app started, the system saved for it; `null` while unknown.
- */
-private fun DevicePresence.searchDevice(): AiDevice? {
-  status?.system?.let { return AiDevice(os = it.os, arch = it.arch) }
-  return (entry as? RemoteInstance)?.remoteConfig?.os?.let { AiDevice(os = it) }
-}

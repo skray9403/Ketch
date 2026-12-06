@@ -55,9 +55,7 @@ import com.linroid.ketch.app.i18n.SEPARATOR
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.instance.EmbeddedInstance
-import com.linroid.ketch.app.instance.ServerState
 import com.linroid.ketch.app.platform.DesktopHooks
 import com.linroid.ketch.app.platform.IntegrationStatus
 import com.linroid.ketch.app.platform.LocalDesktopHooks
@@ -183,7 +181,7 @@ private fun PasteTile(state: AppState, phone: Boolean, modifier: Modifier, posit
   val clipboard = rememberSystemClipboard()
   val scope = rememberCoroutineScope()
   val clip = rememberClipboardLink(state, clipboard, skipOffered = false)
-  val shortcut = KetchCommands.PasteLinks.shortcutLabel()
+  val shortcut: String? = null
   val paste = {
     scope.launch {
       val text = catchingUnlessCancelled { clipboard.readText() }.getOrNull().orEmpty()
@@ -249,7 +247,7 @@ private fun TorrentTile(state: AppState, phone: Boolean, modifier: Modifier, pos
     } else {
       stringResource(Res.string.launchpad_torrent_hint)
     },
-    hint = KetchCommands.OpenTorrent.shortcutLabel().takeUnless { phone },
+    hint = null,
     onClick = {
       scope.launch {
         val files = catchingUnlessCancelled { picker.pickTorrentFiles() }
@@ -285,41 +283,6 @@ private fun BrowserTile(state: AppState, integration: IntegrationStatus, modifie
     onClick = { state.openSettings(SettingsTarget(SettingsTarget.Page.Integration)) },
     modifier = modifier,
   )
-}
-
-/** Tile 3 on phones: control a computer's downloads from here. */
-@Composable
-private fun PairTile(state: AppState, modifier: Modifier) {
-  LaunchTile(
-    icon = KetchIcon.Laptop,
-    title = stringResource(Res.string.launchpad_pair_title),
-    detail = stringResource(Res.string.launchpad_pair_hint),
-    onClick = { state.showAddRemoteDialog = true },
-    modifier = modifier,
-    compact = true,
-  )
-}
-
-/** The line under the ways to add: describe what you want and Discover finds it. */
-@Composable
-private fun DiscoverLine(state: AppState, phone: Boolean, modifier: Modifier = Modifier) {
-  val shortcut = KetchCommands.Discover.shortcutLabel().takeUnless { phone }
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(KetchTheme.spacing.s1),
-    modifier = modifier,
-  ) {
-    KetchButton(
-      text = stringResource(Res.string.launchpad_discover),
-      onClick = { state.runInShell(KetchCommands.Discover) },
-      variant = KetchButtonVariant.Ghost,
-      size = KetchButtonSize.Small,
-      leadingIcon = KetchIcon.Discover,
-    )
-    if (shortcut != null) {
-      Text(shortcut, style = KetchTheme.typography.labelS, color = KetchTheme.colors.textTertiary)
-    }
-  }
 }
 
 /**
@@ -450,9 +413,6 @@ private fun SetupChecklist(state: AppState, hooks: DesktopHooks, modifier: Modif
   val spacing = KetchTheme.spacing
   val ui = state.appSettings.ui
   val integration = LocalIntegrationStatus.current
-  val server by state.serverState.collectAsState()
-  val active by state.activeInstance.collectAsState()
-  val local = active is EmbeddedInstance
   val folder = state.instanceSettings.download?.defaultDirectory
   val clock = LocalClock.current
   val now = remember { clock.now().toEpochMilliseconds() }
@@ -484,19 +444,6 @@ private fun SetupChecklist(state: AppState, hooks: DesktopHooks, modifier: Modif
             stringResource(Res.string.launchpad_checklist_get_it)
           },
           onClick = { state.openSettings(SettingsTarget(SettingsTarget.Page.Integration)) },
-        )
-      )
-    }
-    if (local && hooks.isSupported) {
-      add(
-        ChecklistItem(
-          text = stringResource(
-            Res.string.launchpad_checklist_phone,
-            localDeviceNounInSentence().resolve(),
-          ),
-          done = server is ServerState.Running,
-          action = stringResource(Res.string.launchpad_checklist_show_qr),
-          onClick = { state.openSettings(SettingsTarget(SettingsTarget.Page.Sharing)) },
         )
       )
     }

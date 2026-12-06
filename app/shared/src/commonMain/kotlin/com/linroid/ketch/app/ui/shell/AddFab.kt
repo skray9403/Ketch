@@ -25,7 +25,6 @@ import com.linroid.ketch.app.components.rememberExpressiveButtonShape
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.theme.KetchTheme
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.action_add
@@ -66,8 +65,8 @@ internal fun AddFab(
         interactionSource = interactions,
         indication = null,
         role = Role.Button,
-        onClickLabel = KetchCommands.Add.label.resolve(),
-        onLongClickLabel = KetchCommands.AddClipboardLink.label.resolve(),
+        onClickLabel = label,
+        onLongClickLabel = label,
         onLongClick = onLongClick,
         onClick = onClick,
       ),

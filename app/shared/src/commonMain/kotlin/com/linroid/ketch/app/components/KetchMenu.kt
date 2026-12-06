@@ -63,7 +63,6 @@ import com.linroid.ketch.app.i18n.UiText
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommand
 import com.linroid.ketch.app.theme.KetchColors
 import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchElevationLevel
@@ -111,24 +110,6 @@ class KetchMenuScope internal constructor() {
       destructive = destructive,
       checked = checked,
       keepOpen = keepOpen,
-    )
-  }
-
-  /** Adds an item for [command], with its label, icon and shortcut on this platform. */
-  fun item(
-    command: KetchCommand,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    label: UiText = command.label,
-    destructive: Boolean = false,
-  ) {
-    item(
-      label = label,
-      onClick = onClick,
-      icon = command.icon,
-      shortcut = command.shortcutLabel(),
-      enabled = enabled,
-      destructive = destructive,
     )
   }
 

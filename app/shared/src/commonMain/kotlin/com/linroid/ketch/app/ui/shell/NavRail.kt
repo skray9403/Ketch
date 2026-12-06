@@ -46,8 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.DownloadState
-import com.linroid.ketch.app.components.DevicePennant
-import com.linroid.ketch.app.components.DevicePennantDefaults
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchGlyphBadge
 import com.linroid.ketch.app.components.KetchIconButton
@@ -60,25 +58,12 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.instance.DevicePresence
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.state.AppDestination
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.devices.systemName
-import com.linroid.ketch.app.ui.sidebar.DeviceMenu
-import com.linroid.ketch.app.ui.sidebar.PennantCluster
-import com.linroid.ketch.app.ui.sidebar.allDevicesLine
-import com.linroid.ketch.app.ui.sidebar.deviceLine
-import com.linroid.ketch.app.ui.sidebar.deviceShortcut
-import com.linroid.ketch.app.ui.sidebar.onMenuKey
-import com.linroid.ketch.app.ui.sidebar.pennantHealth
-import com.linroid.ketch.app.ui.sidebar.pennantName
-import com.linroid.ketch.app.ui.sidebar.rememberAltHeld
-import com.linroid.ketch.app.ui.sidebar.rememberDevices
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.shell_device_described
 import ketch.app.shared.generated.resources.shell_rail_downloading
@@ -114,9 +99,6 @@ internal fun NavRail(
   val spacing = KetchTheme.spacing
   val chrome = KetchTheme.windowChrome
   val pulse by state.pulse.state.collectAsState()
-  val active by state.activeInstance.collectAsState()
-  val scope by state.deviceScope.collectAsState()
-  val devices = rememberDevices(state)
   val badges = navBadges(state)
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -125,16 +107,6 @@ internal fun NavRail(
       .fillMaxHeight()
       .padding(top = if (chrome.top > 0.dp) chrome.top + spacing.s3 else spacing.s3),
   ) {
-    if (showSidebarToggle) {
-      KetchIconButton(
-        icon = KetchIcon.Sidebar,
-        onClick = { shell.toggleSidebar() },
-        size = KetchButtonSize.Small,
-        contentDescription = stringResource(Res.string.shell_show_sidebar),
-        shortcut = KetchCommands.ToggleSidebar.shortcutLabel(),
-        modifier = Modifier.padding(bottom = spacing.s2),
-      )
-    }
     AppearanceToggle(state.appSettings, Modifier.padding(bottom = spacing.s4))
     Column(
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -158,48 +130,18 @@ internal fun NavRail(
         RailItem(
           label = entry.label.resolve(),
           icon = entry.icon,
-          shortcut = entry.command.shortcutLabel(),
+          shortcut = null,
           selected = entry == shell.destination && !shell.settingsOpen,
           badge = badge,
           onClick = { shell.show(entry) },
         )
       }
     }
-    if (devices.size < DeviceScope.MIN_DEVICES) {
-      // A lone device needs no list.
-      Spacer(Modifier.weight(1f))
-    } else {
-      Spacer(
-        Modifier
-          .padding(vertical = spacing.s3)
-          .width(spacing.s8)
-          .height(DividerWidth)
-          .background(KetchTheme.colors.hairline),
-      )
-      // The devices take the room left, so Settings stays at the bottom.
-      Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.s1),
-        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-      ) {
-        val all = scope == DeviceScope.All
-        AllDevicesCell(state, devices, selected = all, onClick = { state.showAllDevices() })
-        devices.forEachIndexed { index, device ->
-          key(device.deviceId) {
-            RailDeviceCell(
-              state = state,
-              device = device,
-              number = index + 1,
-              selected = !all && device.deviceId == active?.deviceId,
-            )
-          }
-        }
-      }
-    }
+    Spacer(Modifier.weight(1f))
     RailItem(
       label = stringResource(Res.string.shell_settings),
       icon = KetchIcon.Settings,
-      shortcut = KetchCommands.Settings.shortcutLabel(),
+      shortcut = null,
       selected = shell.settingsOpen,
       badge = null,
       onClick = { state.openSettings() },
@@ -294,218 +236,6 @@ private fun RailItem(
  *
  * @param number the device's place in the list, whose `⌥⌘` digit switches to it.
  */
-@Composable
-private fun RailDeviceCell(
-  state: AppState,
-  device: DevicePresence,
-  number: Int,
-  selected: Boolean,
-) {
-  var drag by remember { mutableStateOf<DeviceDrag?>(null) }
-  var menuOpen by remember { mutableStateOf(false) }
-  val move = rememberAltHeld()
-  val hint = drag?.let { dropHint(it, device, move) }
-  val line = deviceLine(device)
-  Box {
-    RailCell(
-      selected = selected,
-      tooltip = listOfNotNull(device.name, device.systemName?.let(::verbatim), line.text)
-        .joinText()
-        .resolve(),
-      shortcut = deviceShortcut(number),
-      description = stringResource(
-        Res.string.shell_device_described,
-        device.name.resolve(),
-        line.text.resolve()
-      ),
-      onClick = { state.switchInstance(device.entry) },
-      onSecondaryClick = { menuOpen = true },
-      dropping = hint != null,
-      accepting = hint?.accepts == true,
-      modifier = Modifier.deviceDropTarget(state, device, onHover = { drag = it }),
-    ) {
-      DevicePennant(
-        deviceId = device.deviceId,
-        name = device.pennantName,
-        size = DevicePennantDefaults.XLarge,
-        health = pennantHealth(device),
-        failures = device.unseenFailures,
-      )
-    }
-    DeviceMenu(
-      state = state,
-      device = device,
-      number = number,
-      shown = selected,
-      expanded = menuOpen,
-      onDismissRequest = { menuOpen = false },
-    )
-  }
-}
-
-/**
- * All devices at the top of the rail's stack: the devices' pennants clustered, ringed by the
- * progress of everything downloading on the devices that can be reached. Tapping it shows every
- * device's downloads.
- */
-@Composable
-private fun AllDevicesCell(
-  state: AppState,
-  devices: List<DevicePresence>,
-  selected: Boolean,
-  onClick: () -> Unit,
-) {
-  val progress by remember(state) {
-    combine(state.taskList.allRows, state.instanceManager.presence, ::aggregateProgress)
-      .distinctUntilChanged()
-  }.collectAsState(null)
-  val line = allDevicesLine(devices)
-  val label = KetchCommands.AllDevices.label
-  RailCell(
-    selected = selected,
-    tooltip = listOf(label, line.text).joinText().resolve(),
-    shortcut = KetchCommands.AllDevices.shortcutLabel(),
-    description = stringResource(
-      Res.string.shell_device_described,
-      label.resolve(),
-      line.text.resolve()
-    ),
-    onClick = onClick,
-  ) {
-    ProgressRing(progress) {
-      Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-          .size(DevicePennantDefaults.XLarge)
-          .background(KetchTheme.colors.surfaceSunken, KetchTheme.shapes.full),
-      ) {
-        PennantCluster(devices, ring = KetchTheme.colors.surfaceSunken)
-      }
-    }
-  }
-}
-
-/**
- * [content] in a circle the size of a ringed rail pennant, with a ring around it filled to
- * [progress]; no ring while [progress] is `null`.
- */
-@Composable
-private fun ProgressRing(progress: Float?, content: @Composable () -> Unit) {
-  val colors = KetchTheme.colors
-  val track = colors.hairline
-  val fill = colors.accent
-  Box(
-    contentAlignment = Alignment.Center,
-    modifier = Modifier
-      .size(DevicePennantDefaults.XLarge + (RingGap + RingWidth) * 2)
-      .drawBehind {
-        if (progress == null) return@drawBehind
-        val stroke = RingWidth.toPx()
-        val inset = stroke / 2
-        val arcSize = Size(size.width - stroke, size.height - stroke)
-        val topLeft = Offset(inset, inset)
-        drawArc(track, 0f, FULL_TURN, false, topLeft, arcSize, style = Stroke(stroke))
-        drawArc(
-          color = fill,
-          startAngle = -QUARTER_TURN,
-          sweepAngle = FULL_TURN * progress.coerceIn(0f, 1f),
-          useCenter = false,
-          topLeft = topLeft,
-          size = arcSize,
-          style = Stroke(stroke, cap = StrokeCap.Round),
-        )
-      },
-  ) {
-    content()
-  }
-}
-
-/**
- * How far everything downloading in [rows] has come: their downloaded bytes over their total
- * size, or `null` while nothing of known size downloads. Rows of the [devices] that cannot be
- * reached count for nothing, as their last known progress has stopped.
- */
-internal fun aggregateProgress(rows: List<TaskRow>, devices: List<DevicePresence>): Float? {
-  val reachable = devices.filter { it.connected && it.health.isOnline }.map { it.deviceId }.toSet()
-  var done = 0L
-  var total = 0L
-  for (row in rows) {
-    if (row.key.deviceId !in reachable) continue
-    val progress = (row.state as? DownloadState.Downloading)?.progress ?: continue
-    if (progress.totalBytes <= 0) continue
-    done += progress.downloadedBytes.coerceIn(0, progress.totalBytes)
-    total += progress.totalBytes
-  }
-  return if (total == 0L) null else done.toFloat() / total
-}
-
-/**
- * A square cell of the rail around a device's pennant: it lightens on hover, sits on the
- * selected fill when [selected], and names itself in a tooltip after [tooltip] and [shortcut].
- * While [dropping], a drag is over it, on the soft accent with an accent outline while
- * [accepting] the drop.
- */
-@Composable
-private fun RailCell(
-  selected: Boolean,
-  tooltip: String,
-  shortcut: String?,
-  description: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  onSecondaryClick: (() -> Unit)? = null,
-  dropping: Boolean = false,
-  accepting: Boolean = false,
-  content: @Composable ColumnScope.() -> Unit,
-) {
-  val colors = KetchTheme.colors
-  val shape = KetchTheme.shapes.md
-  val interactions = remember { MutableInteractionSource() }
-  val hovered by interactions.collectIsHoveredAsState()
-  val focus = rememberFocusVisibility()
-  val fill by animateColorAsState(
-    targetValue = when {
-      dropping && accepting -> colors.accentSoft
-      selected -> colors.sidebarItemSelected
-      hovered || dropping -> colors.sidebarItemHover
-      // Fades by alpha alone: Color.Transparent is transparent black, which flashes grey.
-      else -> colors.sidebarItemHover.copy(alpha = 0f)
-    },
-    animationSpec = tween(KetchTheme.motion.micro),
-  )
-  val outline = if (dropping && accepting) {
-    Modifier.border(DropOutline, colors.accent, shape)
-  } else {
-    Modifier
-  }
-  val menuLabel = stringResource(Res.string.sidebar_device_menu)
-  KetchTooltip(text = tooltip, shortcut = shortcut, enabled = !dropping, modifier = modifier) {
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-      modifier = Modifier
-        .focusRing(focus.visible, shape, colors.focusRing)
-        .size(CellWidth)
-        .background(fill, shape)
-        .then(outline)
-        .then(onSecondaryClick?.let { Modifier.onSecondaryPress(it).onMenuKey(it) } ?: Modifier)
-        .semantics(mergeDescendants = true) { contentDescription = description }
-        .trackFocusVisibility(focus)
-        .semantics { this.selected = selected }
-        .combinedClickable(
-          interactionSource = interactions,
-          indication = null,
-          role = Role.Tab,
-          onLongClickLabel = onSecondaryClick?.let { menuLabel },
-          // A long press opens the menu where there is no right click.
-          onLongClick = onSecondaryClick,
-          onClick = onClick,
-        ),
-      content = content,
-    )
-  }
-}
-
 private val RailGlyph: Dp = 24.dp
 private val CellWidth: Dp = 56.dp
 private val IndicatorWidth: Dp = 56.dp

@@ -53,11 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.linroid.ketch.app.components.DevicePennant
 import com.linroid.ketch.app.components.ExpressiveTonalIconButton
 import com.linroid.ketch.app.components.expressiveFadeScale
 import com.linroid.ketch.app.components.expressivePressScale
-import com.linroid.ketch.app.components.DevicePennantDefaults
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchMenu
 import com.linroid.ketch.app.components.KetchMenuScope
@@ -68,12 +66,9 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.rememberFileActions
 import com.linroid.ketch.app.state.AppDestination
-import com.linroid.ketch.app.state.DiscoverRequest
 import com.linroid.ketch.app.state.IntakeRequest
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchTheme
@@ -81,10 +76,6 @@ import com.linroid.ketch.app.ui.browser.isDirectDownloadUrl
 import com.linroid.ketch.app.ui.downloads.clearMissingCaption
 import com.linroid.ketch.app.ui.feedback.ActivityPopover
 import com.linroid.ketch.app.ui.pulse.PulseSubtitle
-import com.linroid.ketch.app.ui.sidebar.PennantCluster
-import com.linroid.ketch.app.ui.sidebar.pennantHealth
-import com.linroid.ketch.app.ui.sidebar.pennantName
-import com.linroid.ketch.app.ui.sidebar.rememberDevices
 import com.linroid.ketch.app.util.LinkParser
 import com.linroid.ketch.app.util.extractFilename
 import com.linroid.ketch.app.util.links
@@ -256,56 +247,6 @@ internal fun PhoneTopBar(
  * pennants while they all show: a tap opens the devices, and a long press goes back to the
  * device that was active before.
  */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DeviceButton(shell: ShellState) {
-  val state = shell.app
-  // Read here, so the device's live numbers recompose the button and not the whole bar.
-  val devices = rememberDevices(state)
-  val active by state.activeInstance.collectAsState()
-  val scope by state.deviceScope.collectAsState()
-  val all = scope == DeviceScope.All && devices.size >= DeviceScope.MIN_DEVICES
-  val device = devices.firstOrNull { it.deviceId == active?.deviceId }
-  val target = KetchTheme.density.iconButtonTarget
-  val name = if (all) KetchCommands.AllDevices.label else device?.name
-  val description = name?.let { stringResource(Res.string.shell_device_button, it.resolve()) }
-    ?: stringResource(Res.string.shell_devices)
-  Box(
-    contentAlignment = Alignment.Center,
-    modifier = Modifier
-      .sizeIn(minWidth = target, minHeight = target)
-      .clip(KetchTheme.shapes.full)
-      .semantics { contentDescription = description }
-      .combinedClickable(
-        role = Role.Button,
-        onLongClickLabel = stringResource(Res.string.shell_device_button_back),
-        onLongClick = {
-          devices.firstOrNull { it.deviceId == shell.previousDeviceId }
-            ?.let { state.switchInstance(it.entry) }
-        },
-        onClick = { state.showInstanceSelector = true },
-      ),
-  ) {
-    if (all) {
-      PennantCluster(devices)
-    } else if (device == null) {
-      KetchIconImage(KetchIcon.Devices, tint = KetchTheme.colors.textSecondary)
-    } else {
-      DevicePennant(
-        deviceId = device.deviceId,
-        name = device.pennantName,
-        size = DevicePennantDefaults.Large,
-        health = pennantHealth(device),
-        failures = device.unseenFailures,
-      )
-    }
-  }
-}
-
-/**
- * The ⋮ menu: the page's own [menu], queue commands, clearing finished downloads or those whose
- * files are gone, Activity, Devices without a bottom bar, and Settings.
- */
 @Composable
 private fun Overflow(
   shell: ShellState,
@@ -329,17 +270,20 @@ private fun Overflow(
         divider()
       }
       item(
-        command = KetchCommands.PauseAll,
+        label = "Pause all".let { com.linroid.ketch.app.i18n.verbatim(it) },
+        icon = KetchIcon.Pause,
         onClick = { state.pauseAll() },
         enabled = counts.downloading + counts.waiting > 0,
       )
       item(
-        command = KetchCommands.ResumeAll,
+        label = com.linroid.ketch.app.i18n.verbatim("Resume all"),
+        icon = KetchIcon.Play,
         onClick = { state.resumeAll() },
         enabled = counts.paused > 0,
       )
       item(
-        command = KetchCommands.RetryFailed,
+        label = com.linroid.ketch.app.i18n.verbatim("Retry failed"),
+        icon = KetchIcon.Retry,
         onClick = { state.retryFailed() },
         enabled = pulse.failures > 0,
       )
@@ -360,9 +304,9 @@ private fun Overflow(
       }
       divider()
       item(
-        label = KetchCommands.Activity.label,
+        label = com.linroid.ketch.app.i18n.verbatim("Activity"),
         onClick = { shell.pulseBar.activityOpen = true },
-        icon = KetchCommands.Activity.icon,
+        icon = KetchIcon.Bell,
         caption = if (unread > 0) Res.plurals.shell_activity_unread.text(unread) else null,
       )
 
@@ -407,8 +351,8 @@ private fun SearchBar(shell: ShellState) {
     shell.chrome.collapsible = false
     onDispose { shell.chrome.collapsible = true }
   }
-  val suggestion = remember(query, shell.destinations) {
-    searchSuggestion(query, discover = AppDestination.Discover in shell.destinations)
+  val suggestion = remember(query) {
+    searchSuggestion(query, discover = false)
   }
   val focusManager = LocalFocusManager.current
   val run = { chosen: SearchSuggestion ->
@@ -421,7 +365,6 @@ private fun SearchBar(shell: ShellState) {
       } else {
         state.quickAdd(chosen.urls)
       }
-      is SearchSuggestion.Discover -> state.openDiscover(DiscoverRequest(chosen.query))
     }
   }
   Column(Modifier.fillMaxWidth()) {
@@ -492,22 +435,9 @@ internal sealed interface SearchSuggestion {
     override val detail: String?
       get() = urls.singleOrNull()?.let(::extractFilename)
   }
-
-  /** Searches Discover for [query]. */
-  data class Discover(val query: String) : SearchSuggestion {
-    override val icon: KetchIcon get() = KetchIcon.Discover
-
-    override fun label(device: UiText): UiText = Res.string.shell_discover_query.text(query)
-
-    override val detail: String? get() = null
-  }
 }
 
-/**
- * What the phone's search offers for [query]: downloading its links, or searching Discover
- * for plain text while [discover] is offered; `null` for blank text.
- */
-internal fun searchSuggestion(query: String, discover: Boolean): SearchSuggestion? {
+internal fun searchSuggestion(query: String, discover: Boolean = false): SearchSuggestion? {
   val text = query.trim()
   if (text.isEmpty()) return null
   val links = LinkParser.parseIntake(text).links()
@@ -516,7 +446,6 @@ internal fun searchSuggestion(query: String, discover: Boolean): SearchSuggestio
       urls = links.map { it.url }.distinct(),
       withOptions = links.any { it.headers.isNotEmpty() },
     )
-    discover -> SearchSuggestion.Discover(text.replace(Whitespace, " "))
     else -> null
   }
 }

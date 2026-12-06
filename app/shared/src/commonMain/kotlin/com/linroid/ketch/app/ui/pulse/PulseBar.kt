@@ -59,7 +59,6 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.DeviceHealth
 import com.linroid.ketch.app.state.PulseState
@@ -147,28 +146,16 @@ fun PulseBar(
     selection = selection,
     onShowTab = { state.showDownloads(it) },
     onSpeedClick = { barState.speedOpen = !barState.speedOpen },
-    onHealthClick = {
-      if (local) {
-        state.openSettings(SettingsTarget(SettingsTarget.Page.Sharing))
-      } else {
-        state.showInstanceSelector = true
-      }
-    },
+    onHealthClick = {},
     onActivityClick = { barState.toggleActivity() },
     modifier = modifier,
-    pill = { SpeedModePill(state) },
+    pill = {},
     connections = if (showConnections) {
       { ConnectionStripHost(state, barState) }
     } else {
       null
     },
-    speedPopover = {
-      SpeedHistoryPopover(
-        state = state,
-        expanded = barState.speedOpen,
-        onDismissRequest = { barState.speedOpen = false },
-      )
-    },
+    speedPopover = {},
     activityPopover = {
       ActivityPopover(
         state = state,
@@ -418,8 +405,8 @@ private fun ActivityBell(unread: Int, onClick: () -> Unit) {
   } else {
     stringResource(Res.string.command_activity)
   }
-  val command = KetchCommands.Activity
-  KetchTooltip(text = command.label.resolve(), shortcut = command.shortcutLabel()) {
+  val label = stringResource(Res.string.command_activity)
+  KetchTooltip(text = label, shortcut = null) {
     BarButton(onClick = onClick, description = description) {
       KetchIconImage(
         icon = KetchIcon.Bell,

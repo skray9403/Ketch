@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.linroid.ketch.app.state.AppDestination
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.ui.discover.DiscoverChrome
 import com.linroid.ketch.app.ui.downloads.KetchLayoutInfo
 import com.linroid.ketch.app.ui.downloads.LayoutTier
 import com.linroid.ketch.app.ui.pulse.PulseBarState
@@ -58,12 +57,6 @@ internal class ShellState(
   /** The phone's collapsing top bar. */
   val chrome: PhoneChromeState = PhoneChromeState()
 
-  /** Discover's floating history and composer requests, which the shell's controls reach. */
-  val discover: DiscoverChrome = DiscoverChrome()
-
-  /** Id of the device that was active before the current one, which a long press goes back to. */
-  var previousDeviceId: String? by mutableStateOf(null)
-
   /** Asks for the Downloads search field once Downloads shows; counts up with each request. */
   var searchFocusRequests: Int by mutableIntStateOf(0)
     private set
@@ -79,7 +72,6 @@ internal class ShellState(
     this.destination = destination
     closeSettings()
     if (destination != AppDestination.Downloads) closeSearch()
-    if (destination != AppDestination.Discover) discover.historyOpen = false
     return true
   }
 

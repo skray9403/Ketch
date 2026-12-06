@@ -25,15 +25,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.linroid.ketch.api.DownloadConfig
 import com.linroid.ketch.api.FileConflict
-import com.linroid.ketch.api.KetchFeatures
 import com.linroid.ketch.api.SystemInfo
 import com.linroid.ketch.api.log.KetchLogger
 import com.linroid.ketch.api.log.describeCauses
+import com.linroid.ketch.app.components.ConnectionStepper
 import com.linroid.ketch.app.components.KetchButton
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchButtonVariant
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchSegmented
+import com.linroid.ketch.app.components.SpeedLimitPicker
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.spanText
 import com.linroid.ketch.app.i18n.text
@@ -41,7 +42,6 @@ import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.platform.FileActionException
 import com.linroid.ketch.app.platform.rememberFileActions
 import com.linroid.ketch.app.platform.rememberFilePicker
@@ -131,14 +131,6 @@ fun DownloadSettings(state: AppState, device: InstanceEntry) {
   val controller = state.settingsFor(device)
   LaunchedEffect(controller) { controller.loadDownload() }
   val config = controller.download
-  val features by remember(state, device) { state.featuresFlow(device) }
-    .collectAsState(emptySet())
-  if (controller.isRemote) {
-    SettingsNotice(
-      text = stringResource(downloadsRemoteNotice(features), device.label),
-      tone = NoticeTone.Info,
-    )
-  }
   DeviceSettingsError(controller.downloadError, loaded = config != null) {
     controller.loadDownload()
   }
@@ -149,26 +141,27 @@ fun DownloadSettings(state: AppState, device: InstanceEntry) {
     return
   }
   val onChange = { updated: DownloadConfig -> controller.updateDownload(updated) }
-  val presence by state.instanceManager.presence.collectAsState()
-  // A remote device that has not reported yet is assumed to sort, as it just sent its settings.
-  val sortsIntoFolders = remember(presence, device) {
-    device !is RemoteInstance || presence.firstOrNull { it.deviceId == device.deviceId }
-      ?.status?.let { KetchFeatures.CATEGORY_FOLDERS in it.features } ?: true
-  }
-  // Until a remote device reports, it may be older than idle timeouts and ignore them.
-  val dropsStalls = remember(presence, device) {
-    device !is RemoteInstance || presence.firstOrNull { it.deviceId == device.deviceId }
-      ?.status?.let { KetchFeatures.TRANSFER_TIMEOUTS in it.features } ?: false
-  }
-  // Until a remote device reports, it may be older than the choice and ignore it.
-  val choosesConflicts = remember(presence, device) {
-    device !is RemoteInstance || presence.firstOrNull { it.deviceId == device.deviceId }
-      ?.status?.let { KetchFeatures.FILE_CONFLICT in it.features } ?: false
-  }
-  FolderGroup(device, config, choosesConflicts, onChange)
-  CategoryGroup(device, { controller.download ?: config }, sortsIntoFolders, onChange)
+  FolderGroup(device, config, choosesConflicts = true, onChange = onChange)
+  CategoryGroup(device, { controller.download ?: config }, sortsIntoFolders = true, onChange = onChange)
   FolderShortcuts(state, device, config)
-  QueueGroup(config, dropsStalls, onChange)
+  SpeedGroup(config, onChange)
+  QueueGroup(config, dropsStalls = true, onChange = onChange)
+}
+
+@Composable
+private fun SpeedGroup(
+  config: DownloadConfig,
+  onChange: (DownloadConfig) -> Unit,
+) {
+  SettingsGroup(title = "Speed limit") {
+    SettingsRow(title = "Global speed limit") {
+      SpeedLimitPicker(
+        value = config.speedLimit,
+        onCommit = { onChange(config.copy(speedLimit = it)) },
+        chipContainerColor = KetchTheme.colors.canvas,
+      )
+    }
+  }
 }
 
 /**
@@ -482,37 +475,27 @@ private fun QueueGroup(
     title = stringResource(Res.string.settings_downloads_queue),
     footer = stringResource(Res.string.settings_downloads_queue_footer),
   ) {
-    val atOnce = config.maxConcurrentDownloads
-    SettingsStepperRow(
+    SettingsRow(
       title = stringResource(Res.string.settings_downloads_run_at_once),
       description = stringResource(Res.string.settings_downloads_run_at_once_hint),
-      value = atOnce,
-      values = countChoices(RunAtOnceChoices, atOnce),
-      label = countLabel(atOnce, Res.string.settings_count_unlimited),
-      state = if (atOnce == 0) {
-        stringResource(Res.string.settings_downloads_at_once_unlimited)
-      } else {
-        pluralStringResource(Res.plurals.settings_downloads_at_once, atOnce, atOnce)
+      trailing = {
+        ConnectionStepper(
+          value = config.maxConcurrentDownloads.coerceIn(1, 8),
+          onCommit = { onChange(config.copy(maxConcurrentDownloads = it.coerceIn(1, 8))) },
+          range = 1..8,
+        )
       },
-      fewer = stringResource(Res.string.settings_downloads_at_once_fewer),
-      more = stringResource(Res.string.settings_downloads_at_once_more),
-      onChange = { onChange(config.copy(maxConcurrentDownloads = it)) },
     )
-    val perServer = config.maxConnectionsPerHost
-    SettingsStepperRow(
-      title = stringResource(Res.string.settings_downloads_per_server),
-      description = stringResource(Res.string.settings_downloads_per_server_hint),
-      value = perServer,
-      values = countChoices(PerServerChoices, perServer),
-      label = countLabel(perServer, Res.string.settings_count_unlimited),
-      state = if (perServer == 0) {
-        stringResource(Res.string.settings_downloads_per_server_unlimited)
-      } else {
-        pluralStringResource(Res.plurals.settings_downloads_per_server_count, perServer, perServer)
+    SettingsRow(
+      title = "Connections per download",
+      description = "Maximum parallel HTTP/1.1 sockets per download (default 8)",
+      trailing = {
+        ConnectionStepper(
+          value = config.maxConnectionsPerDownload.coerceIn(1, 16),
+          onCommit = { onChange(config.copy(maxConnectionsPerDownload = it.coerceIn(1, 16))) },
+          range = 1..16,
+        )
       },
-      fewer = stringResource(Res.string.settings_downloads_per_server_fewer),
-      more = stringResource(Res.string.settings_downloads_per_server_more),
-      onChange = { onChange(config.copy(maxConnectionsPerHost = it)) },
     )
     val retries =
       if (dropsStalls && config.unlimitedRetries) UnlimitedRetries else config.retryCount

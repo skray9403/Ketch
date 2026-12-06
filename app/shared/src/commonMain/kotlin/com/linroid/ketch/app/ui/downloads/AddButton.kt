@@ -12,16 +12,12 @@ import com.linroid.ketch.app.components.KetchAddButton
 import com.linroid.ketch.app.i18n.UiText
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.ui.LocalWindowDrop
-import com.linroid.ketch.app.ui.shell.DeviceDrag
-import com.linroid.ketch.app.ui.shell.deviceDropTarget
-import com.linroid.ketch.app.ui.sidebar.rememberDevices
 import com.linroid.ketch.app.util.displayName
 import com.linroid.ketch.app.util.urlHost
 import ketch.app.shared.generated.resources.Res
+import ketch.app.shared.generated.resources.action_add
 import ketch.app.shared.generated.resources.downloads_clip_download
 import ketch.app.shared.generated.resources.downloads_clip_download_from
 
@@ -51,12 +47,10 @@ internal fun AddButton(state: AppState, modifier: Modifier = Modifier) {
     onAdd = { state.openIntake() },
     onAddClip = { (link as? ClipboardLink.Found)?.let { addClipboardLink(state, it) } },
     onOpenSheet = { state.openIntake() },
-    addTooltip = KetchCommands.Add.label.resolve(),
-    shortcut = KetchCommands.Add.shortcutLabel(),
-    clipShortcut = KetchCommands.AddClipboardLink.shortcutLabel(),
-    modifier = modifier
-      .addFlightOrigin()
-      .addDropTarget(state, onOver = { over = it }),
+    addTooltip = org.jetbrains.compose.resources.stringResource(Res.string.action_add),
+    shortcut = null,
+    clipShortcut = null,
+    modifier = modifier.addFlightOrigin(),
   )
 }
 
@@ -98,17 +92,3 @@ internal fun clipDescription(name: String, host: String?): UiText =
 /**
  * Makes the button take drops for the device quick add picks, as the window does around it,
  * reporting whether a drag of links or files is [over][onOver] it. Without a device to add to,
- * drops fall through to the window.
- */
-@Composable
-private fun Modifier.addDropTarget(state: AppState, onOver: (Boolean) -> Unit): Modifier {
-  val devices = rememberDevices(state)
-  val targetId = state.quickAddTarget()?.deviceId
-  val device = devices.firstOrNull { it.deviceId == targetId } ?: return this
-  return deviceDropTarget(
-    state = state,
-    device = device,
-    onHover = { onOver(it == DeviceDrag.Content) },
-    acceptsRows = false,
-  )
-}

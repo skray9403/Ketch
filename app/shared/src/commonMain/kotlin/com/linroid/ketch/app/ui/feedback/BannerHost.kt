@@ -54,7 +54,6 @@ import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
 import com.linroid.ketch.app.instance.EmbeddedInstance
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.localDeviceNounInSentence
 import com.linroid.ketch.app.state.AppState
@@ -78,7 +77,6 @@ import ketch.app.shared.generated.resources.banner_retry_now
 import ketch.app.shared.generated.resources.banner_retrying
 import ketch.app.shared.generated.resources.banner_switch_to
 import ketch.app.shared.generated.resources.banner_unauthorized
-import ketch.app.shared.generated.resources.feedback_reconnect_failed
 import ketch.app.shared.generated.resources.settings_sharing_pairing_turn_off
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -224,56 +222,11 @@ fun BannerHost(state: AppState, modifier: Modifier = Modifier) {
       connectingLong = true
     }
   }
-  val local = instances.firstOrNull { it is EmbeddedInstance }
-  val pairing = state.instanceManager.pairingRequests
-  val pairingLeft = rememberPairingTimeLeft(pairing)
   val banners = buildList {
-    if (pairingLeft != null && !state.sharingShown) {
-      add(
-        pairingBanner(
-          left = pairingLeft,
-          localName = localDeviceNounInSentence(),
-          onShow = {
-            state.openSettings(SettingsTarget(SettingsTarget.Page.Sharing, LOCAL_DEVICE_ID))
-          },
-          onTurnOff = pairing::close,
-        ),
-      )
-    }
-    if (device != null) {
-      deviceBanner(
-        health = health,
-        name = device.name,
-        connectingLong = connectingLong,
-        localName = local?.displayName,
-        onRetry = { (state.activeInstance.value as? RemoteInstance)?.let(state::retryNow) },
-        onSwitchToLocal = { local?.let(state::switchInstance) },
-        onEnterToken = { (state.activeInstance.value as? RemoteInstance)?.let(state::askForToken) },
-      )?.let(::add)
-    }
     active.filter { it.placement == MessagePlacement.Banner }
       .forEach { message -> add(messageBanner(message) { state.messages.dismiss(message.id) }) }
   }
   BannerStack(banners, modifier)
-}
-
-// Connects to the offline device now rather than at its next attempt.
-private fun AppState.retryNow(device: RemoteInstance) {
-  launchCommand {
-    try {
-      instanceManager.reconnect(device)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      log.w { "Couldn't reconnect to ${device.deviceId}: ${e.describeCauses()}" }
-      messages.post(
-        level = MessageLevel.Error,
-        title = Res.string.feedback_reconnect_failed.text(device.label),
-        cause = e,
-        deviceId = device.deviceId,
-      )
-    }
-  }
 }
 
 /** [banners] stacked, each sliding in and out; drawn without the state it reads. */

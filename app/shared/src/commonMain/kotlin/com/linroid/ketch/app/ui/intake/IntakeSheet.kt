@@ -61,10 +61,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.CommandScope
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.input.ShortcutContext
-import com.linroid.ketch.app.input.ShortcutMatcher
 import com.linroid.ketch.app.platform.FileActions
 import com.linroid.ketch.app.platform.FilePicker
 import com.linroid.ketch.app.platform.SystemClipboard
@@ -441,11 +437,8 @@ private fun IntakeContent(
   val session = actions.session
   val spacing = KetchTheme.spacing
   val padding = if (phone) KetchTheme.density.pagePadding else spacing.s6
-  val matcher = remember { ShortcutMatcher() }
   val scroll = rememberScrollState()
-  Column(
-    modifier = modifier.onKeyEvent { event -> handleSheetKey(event, matcher, actions) },
-  ) {
+  Column(modifier = modifier) {
     IntakeHeader(
       actions = actions,
       phone = phone,
@@ -463,7 +456,7 @@ private fun IntakeContent(
     ) {
       when (session.mode) {
         IntakeMode.Edit -> EditBody(actions)
-        else -> AddBody(actions, matcher, phone, listRows, clipboardLink, dropping)
+        else -> AddBody(actions, phone, listRows, clipboardLink, dropping)
       }
     }
     val footer = footerShown(session, phone)
@@ -534,7 +527,6 @@ private fun IntakeHeader(actions: IntakeActions, phone: Boolean, modifier: Modif
 @Composable
 private fun AddBody(
   actions: IntakeActions,
-  matcher: ShortcutMatcher,
   phone: Boolean,
   listRows: Int,
   clipboardLink: ClipboardLink,
@@ -546,9 +538,8 @@ private fun AddBody(
   if (stage != null) {
     TorrentStage(actions, stage, onBack = { session.torrentStage = null })
   } else {
-    PasteArea(actions, matcher, phone, clipboardLink, dropping)
+    PasteArea(actions, phone, clipboardLink, dropping)
     session.notice?.let { NoticeLine(it.resolve(), KetchIcon.Info) }
-    if (session.entries.isEmpty()) session.discoverQuery?.let { DiscoverOffer(actions, it) }
   }
   // The options wait until there is something to add.
   Disclosure(visible = session.showsOptions) {
@@ -603,42 +594,6 @@ private fun EntriesArea(actions: IntakeActions, phone: Boolean, listRows: Int) {
     single != null && single.waitsForFiles -> TorrentWaiting(actions, single)
     single != null -> PreviewCard(actions, single)
     else -> EntryList(actions, entries, phone, listRows)
-  }
-}
-
-@Composable
-private fun DiscoverOffer(actions: IntakeActions, query: String) {
-  val session = actions.session
-  val colors = KetchTheme.colors
-  val spacing = KetchTheme.spacing
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s3),
-    modifier = Modifier.intakeCard().padding(horizontal = spacing.s3, vertical = spacing.s2),
-  ) {
-    KetchIconImage(KetchIcon.Discover, size = KetchTheme.density.controlGlyph, tint = colors.accent)
-    Text(
-      text = if (session.canDiscover) {
-        stringResource(Res.string.intake_discover_offer, query)
-      } else {
-        stringResource(Res.string.intake_no_links)
-      },
-      style = KetchTheme.typography.bodyS,
-      color = colors.textSecondary,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.weight(1f),
-    )
-    if (session.canDiscover) {
-      KetchButton(
-        text = stringResource(Res.string.intake_discover),
-        onClick = { session.discover(query) },
-        variant = KetchButtonVariant.Tonal,
-        size = KetchButtonSize.Small,
-        leadingIcon = KetchIcon.Discover,
-        shortcut = KetchCommands.IntakeDiscover.shortcutLabel(),
-      )
-    }
   }
 }
 
@@ -741,16 +696,7 @@ private fun IntakeFooter(actions: IntakeActions, phone: Boolean, modifier: Modif
 
 /** "↩ to download": the one chord worth knowing, next to the button it presses. */
 @Composable
-private fun SubmitHint(session: IntakeSession) {
-  val chord = KetchCommands.IntakeAdd.shortcutLabel() ?: return
-  Text(
-    text = session.submitHint(chord).resolve(),
-    style = KetchTheme.typography.labelS,
-    color = KetchTheme.colors.textTertiary,
-    maxLines = 1,
-    modifier = Modifier.padding(end = KetchTheme.spacing.s1),
-  )
-}
+private fun SubmitHint(session: IntakeSession) {}
 
 @Composable
 private fun ConfirmClose(actions: IntakeActions, modifier: Modifier) {
@@ -779,60 +725,3 @@ private fun ConfirmClose(actions: IntakeActions, modifier: Modifier) {
   }
 }
 
-/**
- * Handles the sheet's chords that bubble up from any control in it. Esc reaches the dialog or
- * sheet, which asks [IntakeActions.close].
- */
-private fun handleSheetKey(
-  event: KeyEvent,
-  matcher: ShortcutMatcher,
-  actions: IntakeActions,
-): Boolean {
-  val session = actions.session
-  val command = matcher.match(event, ShortcutContext(overlay = CommandScope.Intake))
-  return when (command) {
-    KetchCommands.IntakeAdd -> {
-      if (session.canSubmit) actions.submit()
-      true
-    }
-    KetchCommands.IntakeDiscover -> session.discover()
-    KetchCommands.IntakeOpenTorrent -> {
-      actions.pickTorrents()
-      true
-    }
-    else -> {
-      val number = command?.let(KetchCommands::intakeTargetNumber)
-      val target = number?.let { session.instances.value.getOrNull(it - 1) }
-      if (target != null) session.selectTarget(target)
-      target != null
-    }
-  }
-}
-
-/** Handles ↩ and ⌥↩ in the input before the field types a line break; ⇧↩ types one. */
-internal fun handleInputKey(
-  event: KeyEvent,
-  matcher: ShortcutMatcher,
-  actions: IntakeActions,
-): Boolean {
-  val session = actions.session
-  val context = ShortcutContext(
-    overlay = CommandScope.Intake,
-    textFieldFocused = true,
-    // ↩ that confirms an input method's composition must not add.
-    composing = session.text.composition != null,
-  )
-  return when (matcher.match(event, context)) {
-    KetchCommands.IntakeAdd -> {
-      session.flush()
-      if (session.canSubmit) actions.submit()
-      true
-    }
-    KetchCommands.IntakeDiscover -> {
-      session.flush()
-      session.discover()
-      true
-    }
-    else -> false
-  }
-}

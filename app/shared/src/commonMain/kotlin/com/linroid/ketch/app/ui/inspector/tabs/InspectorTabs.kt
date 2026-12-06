@@ -9,9 +9,7 @@ import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.app.i18n.UiText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.SpeedHistory
 import com.linroid.ketch.app.state.TaskRow
-import com.linroid.ketch.app.state.TimelineEntry
 import com.linroid.ketch.app.state.awaitsFileSelection
 import com.linroid.ketch.app.state.catchingUnlessCancelled
 import com.linroid.ketch.torrent.api.TorrentCapability
@@ -56,8 +54,6 @@ enum class InspectorTab(private val resource: StringResource) {
  */
 fun inspectorTabs(
   row: TaskRow,
-  history: SpeedHistory?,
-  timeline: List<TimelineEntry>,
   features: Set<String> = emptySet(),
   trackers: Boolean = false,
 ): List<InspectorTab> = buildList {
@@ -72,7 +68,6 @@ fun inspectorTabs(
     if (taskFileCount(row, filesSelectable(row, features)) > 0) add(InspectorTab.Files)
   }
   if (row.isTorrent && trackers) add(InspectorTab.Trackers)
-  if (history != null || timeline.isNotEmpty()) add(InspectorTab.Activity)
 }
 
 /**
@@ -89,24 +84,16 @@ fun InspectorTab.count(row: TaskRow, features: Set<String> = emptySet()): Int? =
 /** What the device of [row] reports in its features, as it changes. */
 @Composable
 fun rememberFeatures(state: AppState, row: TaskRow): Set<String> {
-  // Collected so the tabs follow what a remote device reports it supports.
-  val presence by state.instanceManager.presence.collectAsState()
   val deviceId = row.key.deviceId
-  return remember(presence, deviceId) { state.featuresOf(deviceId) }
+  return remember(deviceId) { state.featuresOf(deviceId) }
 }
 
-/** [inspectorTabs] for [row], following the app's speed history and timelines. */
 @Composable
 fun rememberInspectorTabs(state: AppState, row: TaskRow): List<InspectorTab> {
-  val histories by state.speedHistory.histories.collectAsState()
-  val timelines by state.speedHistory.timelines.collectAsState()
   val features = rememberFeatures(state, row)
-  val history = histories[row.key]
-  val timeline = timelines[row.key].orEmpty()
-  val hasActivity = history != null || timeline.isNotEmpty()
   val trackers = rememberListsTrackers(state, row, features)
-  return remember(row, hasActivity, features, trackers) {
-    inspectorTabs(row, history, timeline, features, trackers)
+  return remember(row, features, trackers) {
+    inspectorTabs(row, features, trackers)
   }
 }
 

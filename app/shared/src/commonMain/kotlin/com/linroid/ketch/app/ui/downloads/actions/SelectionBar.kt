@@ -46,8 +46,6 @@ import com.linroid.ketch.app.i18n.sizeText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.input.KeyboardPlatform
 import com.linroid.ketch.app.state.RowAction
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.theme.KetchTheme
@@ -277,8 +275,8 @@ private fun SelectionLead(rows: List<TaskRow>, onClear: () -> Unit) {
     horizontalArrangement = Arrangement.spacedBy(spacing.s1),
   ) {
     KetchIconButton(
-      command = KetchCommands.ClearSelection,
       icon = KetchIcon.Close,
+      contentDescription = "Clear selection",
       onClick = onClear,
     )
     Text(
@@ -316,7 +314,7 @@ private fun VerbButton(
 ) {
   var open by remember { mutableStateOf(false) }
   val dropdown = verb.dropdown
-  val shortcut = verb.action.command?.shortcutLabel(KeyboardPlatform.current)
+  val shortcut: String? = null
   Box {
     BarButton(
       icon = verb.action.icon,
@@ -389,14 +387,14 @@ private fun KetchMenuScope.moreEntries(
         label = label,
         onClick = { runVerb(verb, selected, runner) },
         icon = verb.action.icon,
-        shortcut = verb.action.command?.shortcutLabel(KeyboardPlatform.current),
+        shortcut = null,
         destructive = verb.action.destructive,
       )
     }
   }
   if (onSelectAll != null) {
     divider()
-    item(command = KetchCommands.SelectAll, onClick = onSelectAll)
+    item(label = com.linroid.ketch.app.i18n.verbatim("Select all"), icon = KetchIcon.Check, onClick = onSelectAll)
   }
 }
 

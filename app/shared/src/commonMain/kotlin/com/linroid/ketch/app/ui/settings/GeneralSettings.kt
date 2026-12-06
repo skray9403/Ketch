@@ -43,8 +43,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.input.KeyboardPlatform
 import com.linroid.ketch.app.platform.LocalDesktopHooks
 import com.linroid.ketch.app.platform.isMobilePlatform
 import com.linroid.ketch.app.platform.keepAwakeSupported
@@ -53,8 +51,6 @@ import com.linroid.ketch.app.platform.rememberReduceMotion
 import com.linroid.ketch.app.platform.zoomSupported
 import com.linroid.ketch.app.state.AppSettingsController
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.WhenDownloadsFinish
-import com.linroid.ketch.app.state.ZoomLevels
 import com.linroid.ketch.app.state.label
 import com.linroid.ketch.app.theme.KetchAccent
 import com.linroid.ketch.app.theme.KetchTheme
@@ -226,27 +222,7 @@ fun GeneralSettings(state: AppState, systemDeviceName: String?) {
   }
 
   if (LocalDesktopHooks.current.isSupported) StartupGroup(state, appSettings)
-  val whenDone = state.whenDownloadsFinish
-  if (keepAwakeSupported || whenDone != null) PowerGroup(appSettings, whenDone)
-  // Phones have no keyboard to speak of.
-  if (!isMobilePlatform) {
-    val chord = KetchCommands.Shortcuts.shortcutLabel(KeyboardPlatform.current)
-    SettingsGroup {
-      SettingsRow(
-        title = stringResource(Res.string.settings_general_shortcuts),
-        modifier = Modifier.clickable(role = Role.Button) { state.showShortcuts() },
-        trailing = {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KetchTheme.spacing.s2),
-          ) {
-            if (chord != null) SettingsValue(chord)
-            Chevron()
-          }
-        },
-      )
-    }
-  }
+  if (keepAwakeSupported) PowerGroup(appSettings)
 }
 
 /**
@@ -258,7 +234,7 @@ private fun StartupGroup(state: AppState, appSettings: AppSettingsController) {
   val hooks = LocalDesktopHooks.current
   val desktop = appSettings.config.desktop
   // The menu bar on macOS, the notification area elsewhere.
-  val menuBar = KeyboardPlatform.current.isApple
+  val menuBar = false
   var failure by remember { mutableStateOf<UiText?>(null) }
   // Saves a change, then asks the operating system to follow it; when it refuses, the saved
   // setting goes back, so the switch keeps saying what the system does; `failed` says so.
@@ -379,7 +355,7 @@ private fun StartupGroup(state: AppState, appSettings: AppSettingsController) {
  * once they finish where the host can act on it ([whenDone]).
  */
 @Composable
-private fun PowerGroup(appSettings: AppSettingsController, whenDone: WhenDownloadsFinish?) {
+private fun PowerGroup(appSettings: AppSettingsController) {
   SettingsGroup(title = stringResource(Res.string.settings_general_power)) {
     if (keepAwakeSupported) {
       SettingsSwitchRow(
@@ -388,16 +364,6 @@ private fun PowerGroup(appSettings: AppSettingsController, whenDone: WhenDownloa
           .resolve(),
         checked = appSettings.config.power.keepAwake,
         onCheckedChange = { on -> appSettings.savePower { it.copy(keepAwake = on) } },
-      )
-    }
-    if (whenDone != null) {
-      SettingsSelectRow(
-        title = stringResource(Res.string.settings_general_when_done),
-        description = stringResource(Res.string.settings_general_when_done_hint),
-        value = whenDone.action,
-        options = whenDone.options,
-        label = { action -> action.label.text() },
-        onSelect = whenDone::choose,
       )
     }
   }
@@ -476,7 +442,6 @@ private val SwatchSize = 28.dp
 private val SwatchRing = 36.dp
 private val SwatchItemWidth = 56.dp
 
-/** How large the app draws its windows' content, picked from [ZoomLevels]. */
 @Composable
 private fun ZoomRow(appSettings: AppSettingsController) {
   val zoom = appSettings.zoom
@@ -485,7 +450,7 @@ private fun ZoomRow(appSettings: AppSettingsController) {
     description = stringResource(Res.string.settings_general_zoom_hint),
     value = zoom,
     // A zoom written into config.toml by hand stays listed while it is the one in use.
-    options = (ZoomLevels + zoom).distinct().sorted(),
+    options = (listOf(75, 85, 100, 115, 125, 150) + zoom).distinct().sorted(),
     label = ::percentText,
     onSelect = appSettings::saveZoom,
   )

@@ -40,11 +40,8 @@ import com.linroid.ketch.app.i18n.priorityText
 import com.linroid.ketch.app.i18n.sizeText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
-import com.linroid.ketch.app.input.KeyboardPlatform
-import com.linroid.ketch.app.instance.DevicePresence
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.DroppedFile
 import com.linroid.ketch.app.platform.isMobilePlatform
@@ -838,9 +835,6 @@ class IntakeSession internal constructor(
   /** Every device downloads can be added to. */
   val instances: StateFlow<List<InstanceEntry>> get() = state.instances
 
-  /** What each device is doing, which the target menu sums up. */
-  val presence: StateFlow<List<DevicePresence>> get() = state.instanceManager.presence
-
   /** What the sheet does with the clipboard; see [AppSettingsController.clipboardMode]. */
   val clipboardMode: ClipboardMode get() = state.appSettings.clipboardMode
 
@@ -1085,11 +1079,7 @@ class IntakeSession internal constructor(
    * A warning that cookies or credentials go to another device, which keeps them with the
    * task; `null` when the downloads stay on this device or send none.
    */
-  val cookieWarning: UiText?
-    get() {
-      val remote = target as? RemoteInstance ?: return null
-      return credentialWarningText(entries.map(::effectiveHeaders), remote.displayName)
-    }
+  val cookieWarning: UiText? = null
 
   /**
    * What happens once the rows are added, such as "Starts now · 1 of 2 slots free"; a scheduled
@@ -2478,7 +2468,7 @@ private const val MAX_LABEL_NAME = 36
  * the add sheet reads it.
  */
 internal val AppSettingsController.clipboardMode: ClipboardMode
-  get() = ui.clipboardMode ?: if (isMobilePlatform || KeyboardPlatform.current.isWeb) {
+  get() = ui.clipboardMode ?: if (isMobilePlatform) {
     ClipboardMode.Suggest
   } else {
     ClipboardMode.Fill

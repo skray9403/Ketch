@@ -40,7 +40,6 @@ import com.linroid.ketch.api.DownloadPriority
 import com.linroid.ketch.app.components.ConnectionStepper
 import com.linroid.ketch.app.components.DISABLED_ALPHA
 import com.linroid.ketch.app.components.DeviceOption
-import com.linroid.ketch.app.components.DeviceTargetChip
 import com.linroid.ketch.app.components.KetchButton
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchButtonVariant
@@ -67,11 +66,8 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.instance.DevicePresence
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.state.AUTHORIZATION_HEADER
 import com.linroid.ketch.app.state.COOKIE_HEADER
@@ -713,38 +709,7 @@ private fun FolderField(session: IntakeSession, dismiss: () -> Unit) {
  * chord that picks it while the sheet is open.
  */
 @Composable
-internal fun TargetChip(session: IntakeSession, instances: List<InstanceEntry>) {
-  val presence by session.presence.collectAsState()
-  val options = instances.mapIndexed { index, entry ->
-    key(entry.deviceId) {
-      val health = when (entry) {
-        is RemoteInstance -> entry.connectionState.collectAsState().value.toDeviceHealth()
-        else -> DeviceHealth.Local()
-      }
-      val free = if (entry == session.target) {
-        session.targetStatus?.system?.usableSpace?.takeIf { it > 0 }
-      } else {
-        null
-      }
-      DeviceOption(
-        id = entry.deviceId,
-        name = entry.displayName,
-        health = health,
-        pennantName = entry.label,
-        summary = targetSummary(presence.firstOrNull { it.deviceId == entry.deviceId }, free),
-        shortcut = (index + 1).takeIf { it <= KetchCommands.NUMBERED_DEVICES }
-          ?.let { KetchCommands.intakeTarget(it).shortcutLabel() },
-      )
-    }
-  }
-  DeviceTargetChip(
-    selectedId = session.target?.deviceId.orEmpty(),
-    options = options,
-    onSelect = { option ->
-      instances.firstOrNull { it.deviceId == option.id }?.let(session::selectTarget)
-    },
-  )
-}
+internal fun TargetChip(session: IntakeSession, instances: List<InstanceEntry>) {}
 
 /**
  * Advanced: the file name of a single link, its checksum on devices that verify one, and request
@@ -981,14 +946,9 @@ private fun ExtraHeader(row: HeaderRow, onChange: () -> Unit, onRemove: () -> Un
  * [presence], with [free] bytes when the sheet read them more recently; `null` when nothing is
  * known yet.
  */
-internal fun targetSummary(presence: DevicePresence?, free: Long? = null): UiText? {
-  val usable = free ?: presence?.disk?.usableBytes?.takeIf { it > 0 }
-  val active = presence?.counts?.downloading ?: 0
-  return listOfNotNull(
-    usable?.let { Res.string.device_free_space.text(formatSpace(it)) },
-    Res.string.device_active_downloads.text(active).takeIf { active > 0 },
-    Res.string.pulse_slow_lane.text().takeIf { presence?.speedMode?.isSlowLane == true },
-  ).takeIf { it.isNotEmpty() }?.joinText()
+internal fun targetSummary(free: Long? = null): UiText? {
+  val usable = free?.takeIf { it > 0 } ?: return null
+  return Res.string.device_free_space.text(formatSpace(usable))
 }
 
 private fun priorityCaption(priority: DownloadPriority): StringResource = when (priority) {

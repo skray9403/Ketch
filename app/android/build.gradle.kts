@@ -131,15 +131,12 @@ configurations.matching { it.name.endsWith("ReleaseRuntimeClasspath") }.configur
 }
 
 dependencies {
-  "directImplementation"(projects.updater)
   testImplementation(libs.kotlin.testJunit)
   testImplementation(libs.kotlinx.coroutines.test)
   implementation(projects.config)
   implementation(projects.app.shared)
-  implementation(projects.ai.discover)
   implementation(projects.admHttp)
   implementation(projects.library.core)
-  implementation(projects.library.ktor)
   implementation(projects.library.ftp)
   implementation(projects.library.hls)
   implementation(projects.library.dash)
@@ -147,8 +144,6 @@ dependencies {
   implementation(projects.library.webdav)
   implementation(projects.library.torrent)
   implementation(projects.library.sqlite)
-  implementation(projects.library.server)
-  implementation(libs.dnssd)
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.profileinstaller)

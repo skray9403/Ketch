@@ -6,11 +6,12 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
-import android.net.wifi.WifiManager
 import android.os.Binder
 import android.os.IBinder
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.ServiceCompat
+import com.linroid.ketch.adm.http.AdmHttpEngine
+import com.linroid.ketch.adm.http.withNetworkInterfaces
 import com.linroid.ketch.api.KetchApi
 import com.linroid.ketch.api.log.KetchLogger
 import com.linroid.ketch.api.log.LogLevel
@@ -25,52 +26,36 @@ import com.linroid.ketch.app.feedback.AndroidNotifier
 import com.linroid.ketch.app.feedback.MessageNotifications
 import com.linroid.ketch.app.feedback.NotificationCopy
 import com.linroid.ketch.app.feedback.OngoingPresentation
-import com.linroid.ketch.app.feedback.PairingNotices
 import com.linroid.ketch.app.feedback.SuccessFeedback
 import com.linroid.ketch.app.feedback.UnreadableFile
-import com.linroid.ketch.app.feedback.pairingNotificationCopy
 import com.linroid.ketch.app.instance.InstanceFactory
 import com.linroid.ketch.app.instance.InstanceManager
-import com.linroid.ketch.app.instance.LocalServerHandle
 import com.linroid.ketch.app.instance.TrackerListStatus
-import com.linroid.ketch.app.instance.embeddedSpeedModes
 import com.linroid.ketch.app.instance.isUnmeteredNow
 import com.linroid.ketch.app.instance.unmeteredNetworkChanges
 import com.linroid.ketch.app.instance.uploadsPaused
-import com.linroid.ketch.app.state.AiDiscoveryProviderFactory
 import com.linroid.ketch.app.state.AppController
-import com.linroid.ketch.app.state.EmbeddedAiDiscoveryProviderFactory
 import com.linroid.ketch.app.state.ForegroundPolicy
 import com.linroid.ketch.app.state.ForegroundStatus
 import com.linroid.ketch.app.state.KeepAwake
 import com.linroid.ketch.app.state.LOCAL_DEVICE_ID
-import com.linroid.ketch.app.state.SpeedModeController
-import com.linroid.ketch.app.state.isSlowLane
 import com.linroid.ketch.app.state.pauseActiveTasks
 import com.linroid.ketch.app.state.toKetchAccent
 import com.linroid.ketch.config.DEVICE_FILE_NAME
 import com.linroid.ketch.config.DeviceStore
-import com.linroid.ketch.adm.http.AdmHttpEngine
-import com.linroid.ketch.adm.http.withNetworkInterfaces
-import com.linroid.ketch.config.HttpEngineBackend
 import com.linroid.ketch.config.KetchConfig
 import com.linroid.ketch.core.Ketch
 import com.linroid.ketch.core.geo.DbIpCountryDatabase
 import com.linroid.ketch.dash.DashDownloadSource
-import com.linroid.ketch.engine.KtorHttpEngine
-import com.linroid.ketch.engine.withNetworkInterfaces
 import com.linroid.ketch.ftp.FtpDownloadSource
 import com.linroid.ketch.hls.HlsDownloadSource
 import com.linroid.ketch.metalink.MetalinkDownloadSource
-import com.linroid.ketch.server.KetchServer
-import com.linroid.ketch.server.systemProtectedDirectories
 import com.linroid.ketch.sqlite.DriverFactory
 import com.linroid.ketch.sqlite.createSqliteTaskStore
 import com.linroid.ketch.torrent.TorrentConfig
 import com.linroid.ketch.torrent.TorrentDownloadSource
 import com.linroid.ketch.torrent.withSettings
 import com.linroid.ketch.webdav.WebDavDownloadSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,11 +66,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -110,24 +92,10 @@ class KetchService : Service() {
   lateinit var instanceManager: InstanceManager
     private set
 
-  /**
-   * Speed mode of the embedded device, which its engine runs, so speed rules keep applying while
-   * the app is closed; the ongoing notification's Slow lane button switches it.
-   */
-  lateinit var speedMode: SpeedModeController
-    private set
-
-  /** Builds discovery providers from the settings the user saves. */
-  val aiProviderFactory: AiDiscoveryProviderFactory =
-    EmbeddedAiDiscoveryProviderFactory()
-
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private val binder = LocalBinder()
   private val toasts = Channel<ActivityEvent>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
-  private val discovering = MutableStateFlow(0)
 
-  // `[power] keepAwake`, as the app's settings last said, and whether the service runs in the
-  // foreground: the wake lock follows both.
   private val keepAwake = MutableStateFlow(true)
   private val foreground = MutableStateFlow(false)
   private lateinit var notifier: AndroidNotifier
@@ -142,20 +110,7 @@ class KetchService : Service() {
   private var followed: AppController? = null
   private var latestStatus = ForegroundStatus()
 
-  /**
-   * What happens on the embedded device while the app is in front, for
-   * `App(activityEvents = …)`, which shows it as toasts. Each event goes to one collector.
-   */
   val activityEvents: Flow<ActivityEvent> = toasts.receiveAsFlow()
-
-  private val lanPeerSearch = MutableStateFlow(false)
-
-  /**
-   * Whether local peer discovery has wanted the LAN since the service started: it is on and a
-   * public torrent ran or a magnet looked for its metadata. Android 17 blocks the multicast
-   * group until the local network permission is granted, so the activity offers it then.
-   */
-  val lanPeerSearchStarted: StateFlow<Boolean> = lanPeerSearch.asStateFlow()
 
   override fun onCreate() {
     super.onCreate()
@@ -169,17 +124,12 @@ class KetchService : Service() {
     val configStore = app.configStore
     val config = configStore.load()
     notifier.accent = config.appearance.accent.toKetchAccent()
-    // The settings pick the channel the first notification is posted in.
     notifier.presentation = OngoingPresentation.of(config.notifications)
-    // Call startForeground() before onCreate returns, to avoid an ANR from the
-    // startForegroundService() timeout, so the channels and the first notification, whose text
-    // is read from the string resources, are made here. The monitor updates it later.
     val first = runBlocking {
       notifier.setUpChannels()
-      notifier.ongoingNotification(emptyList(), serverPort = null, slowLane = false)
+      notifier.ongoingNotification(emptyList())
     }
     enterForeground(first)
-    // No app controller runs yet, so the messages a stopped one notified about are gone.
     notifier.withdrawMessages()
 
     keepAwake.value = config.power.keepAwake
@@ -188,22 +138,11 @@ class KetchService : Service() {
     }
     val taskStore = createSqliteTaskStore(driverFactory)
     val instanceName = config.name ?: deviceName()
-    // Left out of backups and transfers to a new phone, which gets an identity of its own.
     val instanceId = DeviceStore(File(filesDir, DEVICE_FILE_NAME).path).instanceId()
     val torrentSource = TorrentDownloadSource(
       TorrentConfig(stateDirectory = filesDir.resolve("torrent-state").absolutePath)
         .withSettings(config.torrent.engineSettings)
         .copy(proxy = config.torrentProxy),
-      // Wi-Fi drivers drop multicast to save power unless an app holds a lock; LAN discovery
-      // holds it only while a public torrent runs.
-      multicastLock = {
-        lanPeerSearch.value = true
-        val lock = applicationContext.getSystemService(WifiManager::class.java)
-          .createMulticastLock("ketch-lsd")
-        lock.setReferenceCounted(false)
-        lock.acquire()
-        AutoCloseable { lock.release() }
-      },
       uploadsPaused = uploadsPaused(config.torrent, isUnmeteredNow(this)),
     )
     instanceManager = InstanceManager(
@@ -212,8 +151,6 @@ class KetchService : Service() {
         instanceId = instanceId,
         embeddedFactory = {
           val connectivityManager = getSystemService(ConnectivityManager::class.java)
-          // Unified Android HTTP engine: ADM transport (cookies, redirects, ranged probe, network binding)
-          // wired into Ketch's full multi-segment download pipeline.
           val httpEngine = AdmHttpEngine.withNetworkInterfaces(connectivityManager)
           Ketch(
             httpEngine = httpEngine,
@@ -229,52 +166,9 @@ class KetchService : Service() {
               HlsDownloadSource(httpEngine), DashDownloadSource(httpEngine),
               MetalinkDownloadSource(httpEngine), WebDavDownloadSource(httpEngine),
             ),
-            // Left out of backups, as it downloads again on request.
             countries = DbIpCountryDatabase(File(noBackupFilesDir, COUNTRY_DATABASE_FILE)),
             instanceId = instanceId,
-            speedModes = embeddedSpeedModes(config) { transform ->
-              withContext(Dispatchers.Main) { saveConfig(transform) }
-            },
           )
-        },
-        localServerFactory = { context ->
-          // Reloaded here so a restart from Settings picks up the
-          // saved port, token and mDNS choice.
-          val saved = configStore.load()
-          val serverConfig = saved.server
-          log.i { "Starting local server on port ${serverConfig.port}" }
-          val server = KetchServer(
-            context.api,
-            host = serverConfig.host,
-            port = serverConfig.port,
-            apiToken = serverConfig.apiToken,
-            name = saved.name ?: instanceName,
-            // With a token, pages on any site, such as the web app, may call the API, as
-            // they still need the token. Without one, KetchServer refuses them.
-            corsAllowedHosts = serverConfig.corsAllowedHosts.ifEmpty {
-              if (serverConfig.apiToken == null) emptyList() else listOf("*")
-            },
-            allowedHosts = serverConfig.allowedHosts,
-            allowedDirectories = serverConfig.allowedDirectories,
-            // The app's own files: its settings, database and token.
-            protectedDirectories = systemProtectedDirectories() + dataDir.path,
-            mdnsEnabled = serverConfig.mdnsEnabled,
-            mdnsRegistrar = AndroidMdnsRegistrar(),
-            pairingApprover = { request, address ->
-              context.pairingRequests.ask(request.name, request.code, request.os, address)
-            },
-            pairingOpen = { context.pairingRequests.isOpen },
-            onConfigChanged = context.onConfigChanged,
-          )
-          server.start(wait = false)
-          log.i { "Local server started on port ${serverConfig.port}" }
-          object : LocalServerHandle {
-            override fun stop() {
-              log.i { "Stopping local server" }
-              server.stop()
-              log.i { "Local server stopped" }
-            }
-          }
         },
         applyTorrentSettings = { torrentSource.applySettings(it.engineSettings) },
         torrentEngineSettings = torrentSource.settings,
@@ -287,14 +181,11 @@ class KetchService : Service() {
         uploadNetwork = unmeteredNetworkChanges(this),
         pauseUploads = torrentSource::setUploadsPaused,
       ),
-      initialRemotes = config.remotes,
       configStore = configStore,
     )
     val embedded = checkNotNull(instanceManager.embedded) { "No embedded instance" }
-    speedMode = checkNotNull(instanceManager.embeddedSpeedMode) { "No speed modes" }
     startForegroundMonitor(embedded)
     startActivityMonitor(embedded)
-    startPairingNotices()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -302,44 +193,21 @@ class KetchService : Service() {
     lastStartId = startId
     when (intent?.action) {
       AndroidNotifier.ACTION_REPOST_NOTIFICATION -> scope.launch {
-        if (isForeground && latestStatus.isRequired) enterForeground(ongoing(latestStatus))
+        if (isForeground && latestStatus.isRequired) enterForeground(ongoing())
       }
       AndroidNotifier.ACTION_PAUSE_ALL -> pauseAll()
-      AndroidNotifier.ACTION_SLOW_LANE -> toggleSlowLane()
-      // Allowing happens in Settings › Sharing only; the notification can only turn it away.
-      AndroidNotifier.ACTION_PAIRING_DENY -> {
-        val id = AndroidNotifier.pairingIdOf(intent)
-        if (id != null) instanceManager.pairingRequests.answer(id, allow = false)
-      }
     }
     return START_STICKY
   }
 
-  /**
-   * Tells the service whether the app is in front, as MainActivity is while it is resumed. Events
-   * then go to [activityEvents] instead of becoming notifications, and the remote devices not
-   * shown stay connected only while it is.
-   */
   fun setInFront(inFront: Boolean) {
     this.inFront.value = inFront
-    instanceManager.setInForeground(inFront)
     if (!inFront) return
     val held = heldRecovery ?: return
     heldRecovery = null
-    // Hours later, such as after Android restarted the service in the background, the downloads
-    // it resumed are old news.
     if (heldUntil?.hasNotPassedNow() == true) toasts.trySend(held)
   }
 
-  /**
-   * Follows [controller] until it closes. It notifies about the messages the controller posts
-   * with `notify`, such as Discover waiting for the user's OK to open a website, while the app is
-   * not in front; each notification goes once its message leaves the screen, and tapping it
-   * opens [MainActivity], which runs the message's first action. It gives success feedback when a
-   * search finds downloads, keeps the service in the foreground while Discover searches, so
-   * the search keeps going, and can ask, once the user leaves the app, and follows the keep awake
-   * setting and how the settings want the ongoing notification shown.
-   */
   fun follow(controller: AppController) {
     followed = controller
     controller.scope.launch {
@@ -351,27 +219,12 @@ class KetchService : Service() {
       )
     }
     controller.scope.launch {
-      successFeedback.follow(controller.state.aiDiscover) {
-        controller.appSettings.config.notifications
-      }
-    }
-    controller.scope.launch {
-      // The setting keeps its last value once the app closes, as the service keeps running.
       snapshotFlow { controller.appSettings.config.power.keepAwake }
         .collect { if (followed === controller) keepAwake.value = it }
     }
     controller.scope.launch {
       snapshotFlow { OngoingPresentation.of(controller.appSettings.config.notifications) }
         .collect { if (followed === controller) present(it) }
-    }
-    controller.scope.launch {
-      // A controller that closes after the next one started leaves the count to that one.
-      try {
-        snapshotFlow { controller.state.aiDiscover.sessions.count { it.running } }
-          .collect { if (followed === controller) discovering.value = it }
-      } finally {
-        if (followed === controller) discovering.value = 0
-      }
     }
   }
 
@@ -387,11 +240,9 @@ class KetchService : Service() {
   override fun onUnbind(intent: Intent?): Boolean {
     isBound = false
     if (!isForeground) stop()
-    // Asks for onRebind() when a client binds again, such as the activity after a rotation.
     return true
   }
 
-  /** Android 15+ limits data sync foreground services to 6 hours a day. */
   override fun onTimeout(startId: Int, fgsType: Int) {
     log.w { "Reached the time limit for data sync in the foreground, stopping" }
     leaveForeground()
@@ -405,21 +256,14 @@ class KetchService : Service() {
     scope.cancel()
   }
 
-  /**
-   * Keeps the service in the foreground while the embedded device downloads or shares itself,
-   * whichever device the app shows, or while Discover searches, and refreshes the ongoing
-   * notification once a second while it downloads. While it downloads in the foreground, a wake
-   * lock keeps the CPU running with the screen off, as the keep awake setting allows.
-   */
   private fun startForegroundMonitor(embedded: KetchApi) {
     val statuses = ForegroundPolicy
-      .observe(embedded.tasks, instanceManager.serverState, discovering)
+      .observe(embedded.tasks)
       .flowOn(Dispatchers.Default)
       .shareIn(scope, SharingStarted.Eagerly, replay = 1)
     scope.launch {
       KeepAwake.follow(
         inhibitor = WakeLockInhibitor(this@KetchService),
-        // Android vitals count a wake lock held without a foreground service as excessive.
         statuses = combine(statuses, foreground) { status, inForeground ->
           if (inForeground) status else ForegroundStatus()
         },
@@ -427,8 +271,7 @@ class KetchService : Service() {
       )
     }
     scope.launch {
-      // A new speed mode only relabels the Slow lane button.
-      combine(statuses, speedMode.mode) { status, _ -> status }.collectLatest { status ->
+      statuses.collectLatest { status ->
         latestStatus = status
         if (!status.isRequired) {
           if (isForeground) {
@@ -439,80 +282,49 @@ class KetchService : Service() {
           return@collectLatest
         }
         if (isForeground) {
-          notifier.refreshOngoing(ongoing(status))
+          notifier.refreshOngoing(ongoing())
         } else {
           log.i { "Entering the foreground: $status" }
-          enterForeground(ongoing(status))
+          enterForeground(ongoing())
         }
         keepStarted()
         while (status.downloading > 0) {
           delay(ForegroundPolicy.samplePeriod)
-          // The service can leave the foreground meanwhile, such as at its time limit; posting
-          // then would leave a notification behind that nothing removes.
           if (!isForeground) break
-          notifier.refreshOngoing(ongoing(status))
+          notifier.refreshOngoing(ongoing())
         }
       }
     }
   }
 
-  /**
-   * Reports what happens on the embedded device as the notification settings allow: to the app
-   * while it is in front, as notifications otherwise.
-   */
   private fun startActivityMonitor(embedded: KetchApi) {
     val source = ActivitySource(LOCAL_DEVICE_ID, embedded.tasks)
     val monitor = ActivityMonitor(flowOf(listOf(source)), scope)
     scope.launch {
       monitor.events.collect { event ->
         val copy = route(event) ?: return@collect
-        // Open and Share read the file's details.
         withContext(Dispatchers.IO) { notifier.notify(event, copy) }
       }
     }
   }
 
-  /**
-   * Tells about each pairing request that waits while the app is not in front, when it arrives
-   * or once the app leaves the front, and withdraws the notification once it is answered. The
-   * owner answers in Settings › Sharing, which tapping it opens; inside the app a toast leads
-   * there.
-   */
-  private fun startPairingNotices() {
-    scope.launch {
-      PairingNotices.follow(
-        requests = instanceManager.pairingRequests,
-        inFront = inFront,
-        post = { ask -> notifier.showPairing(ask, pairingNotificationCopy(ask)) },
-        withdraw = notifier::cancelPairing,
-      )
-    }
-  }
-
-  /**
-   * Sends [event] to the app if it shows as a toast, gives success feedback for it as the settings allow, and
-   * returns its notification, if any.
-   */
   private suspend fun route(event: ActivityEvent): NotificationCopy? {
     val config = loadConfig()
     notifier.accent = config.appearance.accent.toKetchAccent()
     val settings = config.notifications
     val delivery = ActivityRouting.deliveryOf(event, settings, inFront.value)
-    // A finished download notified in the background alerts as its channel does.
     successFeedback.reported(event, delivery, settings, notificationsAlert = true)
     if (delivery.toast) {
       toasts.trySend(event)
     } else if (event is ActivityEvent.Recovered &&
       ActivityRouting.deliveryOf(event, settings, inFront = true).toast
     ) {
-      // The service usually starts a moment before the app comes to the front.
       heldRecovery = event
       heldUntil = TimeSource.Monotonic.markNow() + RECOVERY_HOLD
     }
     return if (delivery.notify) ActivityRouting.copyOf(event) else null
   }
 
-  /** Pauses every queued task, then every downloading one, so the queue cannot start one. */
   private fun pauseAll() {
     val embedded = instanceManager.embedded ?: return
     scope.launch {
@@ -523,21 +335,6 @@ class KetchService : Service() {
     }
   }
 
-  private fun toggleSlowLane() {
-    scope.launch {
-      try {
-        val mode = speedMode.toggleSlowLane()
-        log.i { "Switched to $mode from the notification" }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        // The controller already logged why; the button keeps its label.
-        log.d { "Couldn't switch the slow lane: ${e.describeCauses()}" }
-      }
-    }
-  }
-
-  // Reads and writes run on the main thread, like the app's settings, so they cannot interleave.
   private fun loadConfig(): KetchConfig = try {
     instanceManager.configStore?.load() ?: KetchConfig()
   } catch (e: Exception) {
@@ -545,34 +342,17 @@ class KetchService : Service() {
     KetchConfig()
   }
 
-  private fun saveConfig(transform: (KetchConfig) -> KetchConfig) {
-    val store = instanceManager.configStore ?: return
-    try {
-      store.save(transform(store.load()))
-    } catch (e: Exception) {
-      log.w { "Couldn't save config.toml: ${e.describeCauses()}" }
-    }
-  }
-
-  private suspend fun ongoing(status: ForegroundStatus): Notification =
+  private suspend fun ongoing(): Notification =
     notifier.ongoingNotification(
       tasks = instanceManager.embedded?.tasks?.value.orEmpty(),
-      serverPort = status.serverPort,
-      slowLane = speedMode.mode.value.isSlowLane,
-      discovering = status.discovering > 0,
     )
 
-  /**
-   * Shows the ongoing notification as [presentation] says from now on: at once while the service
-   * is in the foreground, in the other channel when the status bar setting changed.
-   */
   private suspend fun present(presentation: OngoingPresentation) {
     if (notifier.presentation == presentation) return
     log.i { "Showing the ongoing notification as $presentation" }
     notifier.presentation = presentation
     notifier.setUpChannels()
-    if (isForeground && latestStatus.isRequired) enterForeground(ongoing(latestStatus))
-    // Android only lets go of a channel once the service's notification left it.
+    if (isForeground && latestStatus.isRequired) enterForeground(ongoing())
     notifier.removeUnusedChannel()
   }
 
@@ -586,8 +366,6 @@ class KetchService : Service() {
       )
       isForeground = true
     } catch (e: IllegalStateException) {
-      // Android 12+ refuses to start a foreground service while the app is in the background,
-      // e.g. when a scheduled download starts after the service left the foreground.
       log.w { "Could not enter the foreground: ${e.describeCauses()}" }
     }
   }
@@ -597,11 +375,6 @@ class KetchService : Service() {
     isForeground = false
   }
 
-  /**
-   * Starts the service while it runs downloads in the foreground. A service that is only bound,
-   * e.g. one the activity created after the previous service stopped, is destroyed when the
-   * activity unbinds, foreground or not.
-   */
   private fun keepStarted() {
     if (isStarted || !isForeground) return
     try {
@@ -612,7 +385,6 @@ class KetchService : Service() {
     }
   }
 
-  /** Stops the service unless a newer start request is on its way. */
   private fun stop() {
     if (stopSelfResult(lastStartId)) isStarted = false
   }

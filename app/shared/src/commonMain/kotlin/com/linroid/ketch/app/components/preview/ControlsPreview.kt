@@ -42,7 +42,6 @@ import com.linroid.ketch.app.feedback.MessageLevel
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
-import com.linroid.ketch.app.input.KetchCommands
 import com.linroid.ketch.app.state.StatusFilter
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.common.DialogPanel
@@ -93,9 +92,9 @@ internal fun ControlsPreview(darkTheme: Boolean, density: DensityMode) {
       }
     }
     PreviewSection("Icon buttons and pill group") {
-      KetchIconButton(command = KetchCommands.PauseAll, onClick = {})
-      KetchIconButton(command = KetchCommands.ResumeAll, onClick = {}, enabled = false)
-      KetchIconButton(command = KetchCommands.ToggleSidebar, onClick = {}, selected = true)
+      KetchIconButton(icon = KetchIcon.Pause, onClick = {})
+      KetchIconButton(icon = KetchIcon.Play, onClick = {}, enabled = false)
+      KetchIconButton(icon = KetchIcon.Sidebar, onClick = {}, selected = true)
       KetchPillGroup(
         items = listOf(
           KetchPillItem(icon = KetchIcon.Filter, label = verbatim("List"), onClick = {}),
@@ -193,8 +192,8 @@ internal fun ControlsPreview(darkTheme: Boolean, density: DensityMode) {
     }
     PreviewSection("Menu and tooltip") {
       KetchMenuPanel {
-        item(command = KetchCommands.PauseAll, onClick = {})
-        item(command = KetchCommands.ResumeAll, onClick = {}, enabled = false)
+        item(label = verbatim("Pause all"), icon = KetchIcon.Pause, onClick = {})
+        item(label = verbatim("Resume all"), icon = KetchIcon.Play, onClick = {}, enabled = false)
         submenu(label = verbatim("Speed limit"), icon = KetchIcon.Speed) {}
         item(
           label = verbatim("Normal"),
@@ -210,7 +209,7 @@ internal fun ControlsPreview(darkTheme: Boolean, density: DensityMode) {
           destructive = true,
         )
       }
-      KetchTooltipBubble(text = "Pause all", shortcut = KetchCommands.PauseAll.shortcutLabel())
+      KetchTooltipBubble(text = "Pause all", shortcut = null)
     }
     PreviewSection("Dialog") {
       DialogPanel(

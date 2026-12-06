@@ -20,9 +20,6 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
-import com.linroid.ketch.app.input.KeyboardPlatform
-import com.linroid.ketch.app.input.awaitAnyButtonDown
-import com.linroid.ketch.app.input.isContextClick
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.LocalAppState
 import com.linroid.ketch.app.state.SelectionState
@@ -210,7 +207,7 @@ private class RowPointerNode(
   }
 
   private suspend fun PointerInputScope.detect() {
-    val apple = KeyboardPlatform.current.isApple
+    val apple = false
     awaitEachGesture {
       val down = awaitAnyButtonDown()
       val event = currentEvent

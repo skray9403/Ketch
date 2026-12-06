@@ -41,7 +41,6 @@ import com.linroid.ketch.app.components.KetchFileTypeChipDefaults
 import com.linroid.ketch.app.components.expressiveFadeScale
 import com.linroid.ketch.app.input.onContextClick
 import com.linroid.ketch.app.input.onEmptyClick
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.localDeviceNoun
 import com.linroid.ketch.app.state.AppState
@@ -70,7 +69,6 @@ import com.linroid.ketch.app.ui.list.outputFile
 import com.linroid.ketch.app.ui.shell.KetchLayout
 import com.linroid.ketch.app.util.SearchQuery
 import com.linroid.ketch.config.DownloadsLayout
-import com.linroid.ketch.remote.ConnectionState
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.downloads_retry_all_count
 import kotlinx.coroutines.flow.drop
@@ -334,22 +332,10 @@ private enum class PageContent {
 private fun pageContent(state: AppState, view: TaskListView): PageContent {
   val rows by state.taskList.rows.collectAsState()
   val tasks by state.tasks.collectAsState()
-  val active by state.activeInstance.collectAsState()
-  val connection by state.connectionState.collectAsState()
-  val shown = LocalShownDevices.current
-  val remote = active is RemoteInstance
   return when {
-    tasks.isEmpty() && rows.isEmpty() -> when {
-      shown.several -> PageContent.FleetEmpty
-      !remote -> PageContent.Launchpad
-      connection == ConnectionState.Connecting -> PageContent.Loading
-      connection is ConnectionState.Disconnected ||
-        connection == ConnectionState.Unauthorized -> PageContent.Offline
-      else -> PageContent.RemoteEmpty
-    }
+    tasks.isEmpty() && rows.isEmpty() -> PageContent.Launchpad
     rows.isEmpty() -> PageContent.Blank
     view.rows.isNotEmpty() -> PageContent.Rows
-    // The view trails the rows for a moment after they first arrive.
     view.query.isEmpty && rows.any { view.filter.matches(it) } -> PageContent.Blank
     else -> PageContent.Empty
   }

@@ -37,7 +37,6 @@ import com.linroid.ketch.app.components.KetchCellGrid
 import com.linroid.ketch.app.components.KetchEyebrow
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
-import com.linroid.ketch.app.instance.DeviceScope
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.ConnectionCell
 import com.linroid.ketch.app.state.ConnectionCellKey
@@ -94,11 +93,10 @@ private fun ConnectionsHost(
   hideUnsupported: Boolean = false,
 ) {
   val grid by state.connectionGrid.state(POPOVER_LIMIT).collectAsStateWithLifecycle()
-  val scope by state.deviceScope.collectAsState()
   if (hideUnsupported && !grid.supported) return
   ConnectionsContent(
     grid = grid,
-    showDevices = scope == DeviceScope.All,
+    showDevices = false,
     gridHeight = gridHeight,
     onShowTask = { cell ->
       state.showConnections(cell.task, segments = cell.connection.source in SEGMENTED_SOURCES)

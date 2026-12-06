@@ -25,7 +25,6 @@ import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import com.linroid.ketch.app.input.KeyboardPlatform
 import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.theme.KetchTheme
 import kotlinx.coroutines.Job
@@ -114,7 +113,7 @@ internal fun Modifier.rubberBand(
 
   return this
     .pointerInput(listState, selection) {
-      val apple = KeyboardPlatform.current.isApple
+      val apple = false
       awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (down.type == PointerType.Touch || !currentEvent.buttons.isPrimaryPressed) {

@@ -57,8 +57,6 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.KeyboardPlatform
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.DeviceHealth
@@ -115,7 +113,6 @@ internal fun rememberDeviceLabel(state: AppState, row: TaskRow): DeviceLabel {
   val instances by state.instances.collectAsState()
   val entry = instances.firstOrNull { it.deviceId == row.key.deviceId }
   val health = when (entry) {
-    is RemoteInstance -> entry.connectionState.collectAsState().value.toDeviceHealth()
     null -> null
     else -> DeviceHealth.Local()
   }
@@ -412,7 +409,7 @@ internal fun ActionBar(
           KetchButtonVariant.Secondary
         },
         leadingIcon = action.icon,
-        shortcut = action.command?.shortcutLabel(KeyboardPlatform.current),
+        shortcut = null,
       )
     }
     val path = row.outputFile
@@ -539,7 +536,7 @@ private fun MoreButton(
           label = rowActionLabel(action, revealLabel),
           onClick = { runner.run(action, listOf(row)) },
           icon = action.icon,
-          shortcut = action.command?.shortcutLabel(KeyboardPlatform.current),
+          shortcut = null,
           destructive = action.destructive,
         )
       }

@@ -36,13 +36,7 @@ import com.linroid.ketch.app.i18n.priorityText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.icons.KetchIcon
-import com.linroid.ketch.app.input.KetchCommand
-import com.linroid.ketch.app.input.KetchCommands
-import com.linroid.ketch.app.input.KeyboardPlatform
-import com.linroid.ketch.app.input.altKeyName
-import com.linroid.ketch.app.instance.DevicePresence
 import com.linroid.ketch.app.instance.InstanceEntry
-import com.linroid.ketch.app.instance.RemoteInstance
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.DeviceHealth
@@ -258,7 +252,7 @@ internal fun rememberSendMode(): SendMode {
     hint = if (move) {
       stringResource(Res.string.downloads_menu_moving)
     } else {
-      stringResource(Res.string.downloads_menu_hold_to_move, altKeyName(KeyboardPlatform.current))
+      stringResource(Res.string.downloads_menu_hold_to_move, "Alt")
     },
   )
 }
@@ -325,7 +319,7 @@ internal fun KetchMenuScope.rowMenuEntries(
         label = label,
         onClick = { runner.run(action, rows) },
         icon = action.icon,
-        shortcut = action.command?.shortcutLabel(KeyboardPlatform.current),
+        shortcut = null,
         destructive = action.destructive,
       )
     }
@@ -527,41 +521,13 @@ internal fun KetchMenuScope.sendEntries(
  * health; the row menu, the selection bar and the inspector all list them this way.
  */
 @Composable
-internal fun rememberSendTargets(state: AppState, rows: List<TaskRow>): List<SendTarget> {
-  val instances by state.instances.collectAsState()
-  val presence by state.instanceManager.presence.collectAsState()
-  return remember(instances, rows, presence) { sendTargets(instances, rows, presence) }
-}
+internal fun rememberSendTargets(state: AppState, rows: List<TaskRow>): List<SendTarget> =
+  emptyList()
 
-/**
- * The devices other than those of [rows], with their health and, from [presence], what each
- * is doing, such as "1.8 TB free · 2 active". A device [presence] does not list yet takes its
- * health from its connection.
- */
 internal fun sendTargets(
   instances: List<InstanceEntry>,
   rows: List<TaskRow>,
-  presence: List<DevicePresence> = emptyList(),
-): List<SendTarget> {
-  val here = rows.mapTo(mutableSetOf()) { it.key.deviceId }
-  return instances.filter { it.deviceId !in here }.map { entry ->
-    val device = presence.firstOrNull { it.deviceId == entry.deviceId }
-    val health = device?.health ?: when (entry) {
-      is RemoteInstance -> entry.connectionState.value.toDeviceHealth()
-      else -> DeviceHealth.Local()
-    }
-    SendTarget(
-      entry,
-      DeviceOption(
-        id = entry.deviceId,
-        name = entry.displayName,
-        health = health,
-        pennantName = entry.label,
-        summary = targetSummary(device),
-      ),
-    )
-  }
-}
+): List<SendTarget> = emptyList()
 
 /** Menu label of [action] on one row; Show in folder takes the platform's [revealLabel]. */
 internal fun rowActionLabel(action: RowAction, revealLabel: UiText?): UiText =
@@ -589,17 +555,6 @@ internal fun batchLabel(action: RowAction, count: Int, revealLabel: UiText?): Ui
   }
 
 /** The command whose shortcut runs [this] action from the list, for hints; `null` if none. */
-internal val RowAction.command: KetchCommand?
-  get() = when (this) {
-    RowAction.Pause, RowAction.Resume -> KetchCommands.TogglePause
-    RowAction.Open -> KetchCommands.Open
-    RowAction.ShowInFolder -> KetchCommands.Reveal
-    RowAction.CopyLink -> KetchCommands.CopyLink
-    RowAction.CopyPath -> KetchCommands.CopyPath
-    RowAction.Retry -> KetchCommands.Retry
-    RowAction.Details -> KetchCommands.ShowDetails
-    RowAction.Remove -> KetchCommands.Remove
-    else -> null
   }
 
 /** Glyph of [this] action on buttons and in menus. */

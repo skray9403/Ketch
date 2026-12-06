@@ -19,12 +19,13 @@ import java.net.InetSocketAddress
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.HttpsURLConnection
 
 /** Configuration for [UrlConnectionAdmTransport]. */
 data class UrlConnectionTransportConfig(
   val connectTimeoutMs: Int = 15_000,
   val readTimeoutMs: Int = 30_000,
-  val streamBufferSize: Int = 262_144,
+  val streamBufferSize: Int = ADM_SOCKET_RCVBUF_BYTES,
   val coalesceWindowMs: Long = 20L,
 ) {
   init {
@@ -229,6 +230,9 @@ class UrlConnectionAdmTransport(
     val url = URI(request.url).toURL()
     val javaProxy = resolveJavaProxy(url.host)
     val conn = connectionOpener(url, javaProxy)
+    if (conn is HttpsURLConnection) {
+      conn.sslSocketFactory = Http11TunedSslSocketFactory(conn.sslSocketFactory)
+    }
     conn.instanceFollowRedirects = false
     conn.connectTimeout = config.connectTimeoutMs
     conn.readTimeout = config.readTimeoutMs

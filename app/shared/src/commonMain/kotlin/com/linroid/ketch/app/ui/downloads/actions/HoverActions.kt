@@ -19,7 +19,6 @@ import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchSpinner
 import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.icons.KetchIcon
-import com.linroid.ketch.app.input.KeyboardPlatform
 import com.linroid.ketch.app.state.RowAction
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.theme.KetchTheme
@@ -81,7 +80,6 @@ private fun HoverButtons(
   val busy = RowCommands.isBusy(row, pending)
   val buttons = hoverButtons(runner.hover(row), runner.menu(row))
   val actions = buttons.actions
-  val platform = KeyboardPlatform.current
   val revealLabel = runner.files?.revealLabel
   Row(
     horizontalArrangement = Arrangement.spacedBy(KetchTheme.spacing.s1),
@@ -97,7 +95,7 @@ private fun HoverButtons(
       KetchIconButton(
         icon = action.icon,
         contentDescription = rowActionLabel(action, revealLabel).resolve(),
-        shortcut = action.command?.shortcutLabel(platform),
+        shortcut = null,
         onClick = { runner.run(action, listOf(row)) },
       )
     }
