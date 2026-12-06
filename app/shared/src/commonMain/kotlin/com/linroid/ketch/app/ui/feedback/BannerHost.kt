@@ -177,6 +177,7 @@ internal fun pairingBanner(
 ): Banner = Banner(
   id = PAIRING_BANNER,
   tone = BannerTone.Info,
+  text = localName,
   icon = KetchIcon.Devices,
   actions = listOf(
     MessageAction(Res.string.action_show.text(), onShow),

@@ -1,6 +1,7 @@
 package com.linroid.ketch.app.ui.downloads.actions
 
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -16,6 +17,7 @@ import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -209,7 +211,7 @@ private class RowPointerNode(
   private suspend fun PointerInputScope.detect() {
     val apple = false
     awaitEachGesture {
-      val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+      val down = awaitFirstDown(requireUnconsumed = false)
       val event = currentEvent
       val keys = event.keyboardModifiers
       if (event.buttons.isSecondaryPressed) {

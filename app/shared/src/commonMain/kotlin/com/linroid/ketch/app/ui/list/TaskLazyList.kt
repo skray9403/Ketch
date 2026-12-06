@@ -152,7 +152,6 @@ internal fun TaskLazyList(
     state = listState,
     contentPadding = contentPadding,
     modifier = modifier
-      .listKeys(actions.keyboard, { actions.rows }, { 10 })
       .then(
         if (pointer) {
           Modifier.rubberBand(

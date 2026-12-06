@@ -126,6 +126,8 @@ private object DisconnectedApi : KetchApi {
   override suspend fun status(): KetchStatus =
     throw UnsupportedOperationException("No local engine available")
   override suspend fun updateConfig(config: DownloadConfig) {}
-  override fun <T> subscribe(interest: Interest<T>, interval: kotlin.time.Duration): Flow<T> =
-    kotlinx.coroutines.flow.emptyFlow()
+  override fun <T> subscribe(
+    interest: com.linroid.ketch.api.Interest<T>,
+    interval: kotlin.time.Duration,
+  ): Flow<T> = kotlinx.coroutines.flow.emptyFlow()
 }
