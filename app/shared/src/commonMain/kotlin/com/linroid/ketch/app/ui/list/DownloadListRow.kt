@@ -23,7 +23,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -111,25 +113,52 @@ private fun RowBody(
   val completion = rememberRowCompletion(row)
   val lanes = showsLanes(row, completion)
   val chip = if (touch) KetchFileTypeChipDefaults.TouchSize else KetchFileTypeChipDefaults.ListSize
+  val rowShape = if (touch) KetchTheme.shapes.card else KetchTheme.shapes.md
   TaskRowFrame(
     row = row,
     actions = actions,
-    shape = KetchTheme.shapes.md,
+    shape = rowShape,
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = spacing.s1)
-      .addedRow(task.key, KetchTheme.shapes.md)
-      .rowDivider(colors.divider, spacing.s3 + chip + spacing.s3),
+      .then(
+        if (touch) {
+          Modifier.padding(horizontal = spacing.s4, vertical = 1.5.dp)
+        } else {
+          Modifier
+            .padding(horizontal = spacing.s1)
+            .rowDivider(colors.divider, spacing.s3 + chip + spacing.s3)
+        },
+      )
+      .addedRow(task.key, rowShape),
   ) { frame ->
     Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier = Modifier
         .fillMaxWidth()
         .heightIn(min = if (lanes) dims.listRowWithLanes else dims.listRow)
-        .padding(horizontal = spacing.s3, vertical = spacing.s2),
+        .padding(
+          horizontal = if (touch) spacing.s4 else spacing.s3,
+          vertical = if (touch) spacing.s3 else spacing.s2,
+        ),
     ) {
       Box(Modifier.size(chip), contentAlignment = Alignment.Center) {
-        if (frame.selecting) {
+        if (frame.selecting && touch) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(chip)
+              .clip(KetchTheme.shapes.full)
+              .background(if (frame.selected) colors.accent else colors.surfaceSunken),
+          ) {
+            if (frame.selected) {
+              KetchIconImage(
+                icon = KetchIcon.Check,
+                size = KetchTheme.density.controlGlyph,
+                tint = colors.onAccent,
+              )
+            }
+          }
+        } else if (frame.selecting) {
           SelectionCheckbox(row, actions)
         } else {
           KetchFileTypeChip(

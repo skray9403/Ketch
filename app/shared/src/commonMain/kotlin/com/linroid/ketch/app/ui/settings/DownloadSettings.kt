@@ -263,7 +263,7 @@ private fun FolderGroup(
           KetchButton(
             text = stringResource(Res.string.settings_downloads_change),
             onClick = pick,
-            variant = KetchButtonVariant.Secondary,
+            variant = KetchButtonVariant.Tonal,
             size = KetchButtonSize.Small,
             leadingIcon = KetchIcon.Folder,
           )
@@ -282,7 +282,7 @@ private fun FolderGroup(
                 }
               }
             },
-            variant = KetchButtonVariant.Secondary,
+            variant = KetchButtonVariant.Tonal,
             size = KetchButtonSize.Small,
             leadingIcon = KetchIcon.Reveal,
           )

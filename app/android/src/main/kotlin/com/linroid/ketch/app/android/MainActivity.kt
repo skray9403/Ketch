@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
   private var notificationLink: NotificationLink? by mutableStateOf(null)
   private var messageTap: MessageTap? by mutableStateOf(null)
   private var sharingRequested by mutableStateOf(false)
+  private var pendingBrowserUrl: String? by mutableStateOf(null)
   private val ketchApplication get() = application as KetchApplication
   private val requestNotificationPermission = registerForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -143,6 +144,12 @@ class MainActivity : ComponentActivity() {
         controller.state.openSettings(SettingsTarget(SettingsTarget.Page.Sharing, LOCAL_DEVICE_ID))
         sharingRequested = false
       }
+      val browserUrl = pendingBrowserUrl
+      LaunchedEffect(controller, browserUrl) {
+        if (browserUrl == null) return@LaunchedEffect
+        controller.state.openInBrowser(browserUrl)
+        pendingBrowserUrl = null
+      }
       val systemNotifications = remember { AndroidSystemNotifications(this) }
       CompositionLocalProvider(
         LocalAppUpdates provides model.updates,
@@ -195,6 +202,11 @@ class MainActivity : ComponentActivity() {
       notificationLink = link
       return
     }
+    val openInBrowserUrl = intent?.getStringExtra(EXTRA_OPEN_IN_BROWSER_URL)?.trim()
+    if (!openInBrowserUrl.isNullOrEmpty()) {
+      pendingBrowserUrl = openInBrowserUrl
+      return
+    }
     if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
       val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
       if (shared.isNotEmpty()) {
@@ -202,8 +214,7 @@ class MainActivity : ComponentActivity() {
         if (com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(url)) {
           ketchApplication.incoming.offerLink(url, LinkSource.OpenUrl)
         } else {
-          model.controller?.state?.openInBrowser(url)
-            ?: ketchApplication.incoming.offerLink(url, LinkSource.OpenUrl)
+          pendingBrowserUrl = url
         }
       }
       return
@@ -336,11 +347,12 @@ class MainActivity : ComponentActivity() {
     requestExternalStoragePermission.launch(permission)
   }
 
-  private companion object {
-    const val PERMISSION_PREFS = "permissions"
-    const val KEY_NOTIFICATIONS_OFFERED = "notifications_offered"
-    const val KEY_NOTIFICATIONS_DUE = "notifications_due"
-    const val KEY_LOCAL_PEERS_OFFERED = "local_peers_offered"
+  companion object {
+    internal const val EXTRA_OPEN_IN_BROWSER_URL = "com.linroid.ketch.extra.OPEN_IN_BROWSER_URL"
+    private const val PERMISSION_PREFS = "permissions"
+    private const val KEY_NOTIFICATIONS_OFFERED = "notifications_offered"
+    private const val KEY_NOTIFICATIONS_DUE = "notifications_due"
+    private const val KEY_LOCAL_PEERS_OFFERED = "local_peers_offered"
   }
 }
 

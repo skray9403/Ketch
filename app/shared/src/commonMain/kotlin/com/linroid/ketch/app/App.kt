@@ -110,6 +110,7 @@ fun App(
       density = appSettings.ui.density,
       reduceMotion = appSettings.ui.reduceMotion || systemReducesMotion,
       zoom = appSettings.zoomScale,
+      dynamicColor = appSettings.ui.dynamicColor,
     ) {
       val platform = welcomePlatform
       Crossfade(

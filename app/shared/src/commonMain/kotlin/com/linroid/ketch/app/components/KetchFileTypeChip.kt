@@ -62,7 +62,7 @@ fun KetchFileTypeChip(
     targetValue = if (showCheck) colors.status.completed.color else hueColor,
     animationSpec = tween(motion.medium),
   )
-  val shape = rememberTileShape(size)
+  val shape = KetchTheme.shapes.full
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier

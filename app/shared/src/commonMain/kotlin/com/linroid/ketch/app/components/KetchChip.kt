@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ fun KetchChip(
   checkWhenSelected: Boolean = true,
   trailingIcon: KetchIcon? = null,
   onRemove: (() -> Unit)? = null,
+  containerColor: Color = KetchTheme.colors.surface,
 ) {
   val colors = KetchTheme.colors
   val density = KetchTheme.density
@@ -48,7 +50,7 @@ fun KetchChip(
   val interactions = remember { MutableInteractionSource() }
   val shape = rememberExpressiveMorphShape(
     interactions = interactions,
-    defaultRadius = 18.dp,
+    defaultRadius = 24.dp,
     morphedRadius = 10.dp,
     selected = selected,
   )
@@ -63,7 +65,7 @@ fun KetchChip(
     shape = shape,
     modifier = modifier.height(density.chip),
     colors = FilterChipDefaults.filterChipColors(
-      containerColor = colors.surface,
+      containerColor = containerColor,
       labelColor = colors.textPrimary,
       iconColor = colors.textSecondary,
       selectedContainerColor = colors.accentSoft,

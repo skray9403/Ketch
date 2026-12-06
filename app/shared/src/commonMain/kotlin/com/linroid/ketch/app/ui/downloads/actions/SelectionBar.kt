@@ -526,10 +526,9 @@ private fun CompactSelectionBar(
   Column(
     modifier
       .fillMaxWidth()
+      .padding(horizontal = spacing.s3, vertical = spacing.s2)
+      .clip(KetchTheme.shapes.card)
       .background(colors.surfaceRaised)
-      .drawBehind {
-        drawLine(colors.hairline, Offset.Zero, Offset(size.width, 0f), strokeWidth = density)
-      }
       .padding(horizontal = spacing.s2, vertical = spacing.s1),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

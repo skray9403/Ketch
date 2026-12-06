@@ -131,6 +131,7 @@ data class UiPreferences(
   val setupChecklistDismissed: Boolean = false,
   val density: DensityMode = DensityMode.Auto,
   val reduceMotion: Boolean = false,
+  val dynamicColor: Boolean = true,
   val settingsPage: String? = null,
   val discoverHistory: Boolean = true,
   val lastVersion: String? = null,

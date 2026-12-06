@@ -11,6 +11,7 @@ import android.widget.Toast
 import java.io.File
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -21,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import com.linroid.ketch.app.theme.KetchTheme
 
 private const val DESKTOP_CHROME_UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -38,11 +41,13 @@ internal actual fun PlatformWebView(
   val latestOnCapture by rememberUpdatedState(onDownloadCaptured)
   var lastHandledSeq by remember(controller) { mutableIntStateOf(controller.commandSequence) }
   val mobileUaHolder = remember { arrayOf<String?>(null) }
+  val canvasArgb = KetchTheme.colors.canvas.toArgb()
 
   AndroidView(
     modifier = modifier,
     factory = { context ->
       WebView(context).apply {
+        setBackgroundColor(canvasArgb)
         mobileUaHolder[0] = settings.userAgentString
         settings.apply {
           javaScriptEnabled = true
@@ -216,6 +221,19 @@ internal actual fun PlatformWebView(
             return false
           }
 
+          override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?,
+          ): WebResourceResponse? {
+            val reqUrl = request?.url?.toString()
+            if (!reqUrl.isNullOrBlank()) {
+              sniffNetworkMediaItem(reqUrl)?.let { item ->
+                webViewRef.post { controller.addDetectedMedia(item) }
+              }
+            }
+            return null
+          }
+
           override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             if (!url.isNullOrBlank()) {
               controller.currentUrl = url
@@ -223,8 +241,13 @@ internal actual fun PlatformWebView(
             }
             controller.detectedMedia = emptyList()
             controller.isLoading = true
+            controller.isPageVisible = false
             controller.canGoBack = view?.canGoBack() == true
             controller.canGoForward = view?.canGoForward() == true
+          }
+
+          override fun onPageCommitVisible(view: WebView?, url: String?) {
+            controller.isPageVisible = true
           }
 
           override fun onPageFinished(view: WebView?, url: String?) {
@@ -233,6 +256,7 @@ internal actual fun PlatformWebView(
               controller.updateActiveTab(url = url)
             }
             controller.isLoading = false
+            controller.isPageVisible = true
             controller.progress = 1f
             controller.canGoBack = view?.canGoBack() == true
             controller.canGoForward = view?.canGoForward() == true
@@ -244,6 +268,9 @@ internal actual fun PlatformWebView(
           override fun onProgressChanged(view: WebView?, newProgress: Int) {
             controller.progress = (newProgress / 100f).coerceIn(0f, 1f)
             controller.isLoading = newProgress < 100
+            if (newProgress >= 35) {
+              controller.isPageVisible = true
+            }
           }
 
           override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -274,6 +301,7 @@ internal actual fun PlatformWebView(
       }
     },
     update = { webView ->
+      webView.setBackgroundColor(canvasArgb)
       val seq = controller.commandSequence
       if (seq != lastHandledSeq) {
         lastHandledSeq = seq
@@ -396,6 +424,41 @@ private fun WebView.injectMediaGrabber(tapEnabled: Boolean) {
     })();
   """.trimIndent()
   evaluateJavascript(js, null)
+}
+
+private fun sniffNetworkMediaItem(url: String): BrowserMediaItem? {
+  val lower = url.lowercase()
+  if (!lower.startsWith("http://") && !lower.startsWith("https://")) return null
+  val path = lower.substringBefore('#').substringBefore('?')
+  if (
+    path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".svg") ||
+    path.endsWith(".woff") || path.endsWith(".woff2") || path.endsWith(".ico")
+  ) {
+    return null
+  }
+  val isVideoExt =
+    path.endsWith(".mp4") || path.endsWith(".m4v") || path.endsWith(".webm") ||
+      path.endsWith(".mkv") || path.endsWith(".mov") || path.endsWith(".m3u8") ||
+      path.endsWith(".mpd")
+  val isSocialCdn = lower.contains("cdninstagram.com") || lower.contains("fbcdn.net")
+  val isSocialVideo = isSocialCdn && (
+    lower.contains(".mp4") || lower.contains("bytestart=") || lower.contains("mime_type=video")
+  )
+  val isSocialPhoto = isSocialCdn && (path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".webp")) &&
+    !lower.contains("s150x150") && !lower.contains("s320x320") && !lower.contains("p50x50")
+  return when {
+    isVideoExt || isSocialVideo -> BrowserMediaItem(
+      url = url,
+      kind = BrowserMediaKind.Video,
+      fileName = guessDownloadFileName(url) ?: "video.mp4",
+    )
+    isSocialPhoto -> BrowserMediaItem(
+      url = url,
+      kind = BrowserMediaKind.Image,
+      fileName = guessDownloadFileName(url) ?: "image.jpg",
+    )
+    else -> null
+  }
 }
 
 private fun buildCapture(

@@ -3,7 +3,9 @@ package com.linroid.ketch.app.ui.browser
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Checkbox
+import com.linroid.ketch.app.components.ExpressiveTonalIconButton
 import com.linroid.ketch.app.components.KetchSegmented
+import com.linroid.ketch.app.components.KetchSpinner
 import com.linroid.ketch.app.components.expressivePressScale
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -221,46 +223,88 @@ internal fun BrowserScreen(
   val motion = KetchTheme.motion
 
   Column(modifier.fillMaxSize().background(colors.canvas)) {
-    // Chrome Android 1:1 Top Toolbar
+    // Main page viewport (NTP or WebView) with themed anti-white-flash loading veil
+    Box(modifier = Modifier.weight(1f).fillMaxWidth().background(colors.canvas)) {
+      if (controller.currentUrl.isEmpty()) {
+        ChromeNewTabPage(
+          onSubmit = submitAddress,
+          modifier = Modifier.fillMaxSize(),
+        )
+      } else {
+        PlatformWebView(
+          controller = controller,
+          onDownloadCaptured = openCapture,
+          modifier = Modifier.fillMaxSize(),
+        )
+        androidx.compose.animation.AnimatedVisibility(
+          visible = !controller.isPageVisible,
+          enter = fadeIn(motion.expressiveFastEffects),
+          exit = fadeOut(motion.expressiveEffects),
+          modifier = Modifier.fillMaxSize(),
+        ) {
+          Box(
+            modifier = Modifier.fillMaxSize().background(colors.canvas),
+            contentAlignment = Alignment.Center,
+          ) {
+            KetchSpinner()
+          }
+        }
+      }
+
+      // Thin straight M3 LinearProgressIndicator (never squiggly)
+      androidx.compose.animation.AnimatedVisibility(
+        visible = controller.isLoading,
+        enter = fadeIn(motion.expressiveEffects),
+        exit = fadeOut(motion.expressiveFastEffects),
+        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+      ) {
+        LinearProgressIndicator(
+          progress = { controller.progress.coerceIn(0.05f, 1f) },
+          color = colors.accent,
+          trackColor = colors.surfaceSunken,
+          drawStopIndicator = {},
+          modifier = Modifier.fillMaxWidth().height(2.5.dp),
+        )
+      }
+    }
+
+    // Material 3 Expressive Bottom Omnibar Toolbar (right above PhoneBottomBar)
     Surface(
-      color = colors.surface,
+      color = colors.canvas,
       contentColor = colors.textPrimary,
       modifier = Modifier.fillMaxWidth(),
     ) {
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .height(56.dp)
-          .padding(horizontal = spacing.s1),
+          .padding(horizontal = spacing.s3, vertical = spacing.s2),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s2),
       ) {
-        // 1. Chrome Home button
-        IconButton(
+        // 1. Tonal circular Home button
+        val homeDesc = stringResource(Res.string.browser_home)
+        ExpressiveTonalIconButton(
+          icon = KetchIcon.Home,
           onClick = {
             focusManager.clearFocus()
             addressInput = ""
             controller.goHome()
           },
-        ) {
-          KetchIconImage(
-            icon = KetchIcon.Home,
-            size = 20.dp,
-            tint = colors.textSecondary,
-          )
-        }
+          modifier = Modifier.semantics { contentDescription = homeDesc },
+        )
 
-        // 2. Chrome Rounded Pill Omnibar
+        // 2. High-contrast 48dp Pill Omnibar
         Surface(
-          color = colors.surfaceSunken,
+          color = colors.surfaceRaised,
           shape = shapes.full,
           modifier = Modifier
             .weight(1f)
-            .height(40.dp),
+            .height(48.dp),
         ) {
           Row(
             modifier = Modifier
               .fillMaxSize()
-              .padding(start = spacing.s3, end = spacing.s2),
+              .padding(start = spacing.s4, end = spacing.s2),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.s2),
           ) {
@@ -271,8 +315,8 @@ internal fun BrowserScreen(
             }
             KetchIconImage(
               icon = leadingIcon,
-              size = 16.dp,
-              tint = if (leadingIcon == KetchIcon.Lock) colors.textSecondary else colors.textTertiary,
+              size = 18.dp,
+              tint = if (leadingIcon == KetchIcon.Lock) colors.accentText else colors.textSecondary,
             )
 
             Box(
@@ -308,7 +352,7 @@ internal fun BrowserScreen(
                     Text(
                       text = stringResource(Res.string.browser_ntp_search_hint),
                       style = typography.body,
-                      color = colors.textTertiary,
+                      color = colors.textSecondary,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
@@ -335,11 +379,11 @@ internal fun BrowserScreen(
                   controller.scanPageMedia()
                   mediaSheetOpen = true
                 },
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(36.dp),
               ) {
                 KetchIconImage(
                   icon = KetchIcon.Active,
-                  size = 17.dp,
+                  size = 18.dp,
                   tint = colors.accent,
                 )
               }
@@ -347,42 +391,35 @@ internal fun BrowserScreen(
           }
         }
 
-        // 3. Chrome Square [N] Tab Switcher Badge
+        // 3. Tonal circular [N] Tab Switcher Badge
         val tabsDesc = stringResource(Res.string.browser_tabs)
-        Box(
-          contentAlignment = Alignment.Center,
+        Surface(
+          color = colors.surface,
+          shape = shapes.full,
           modifier = Modifier
-            .size(44.dp)
+            .size(40.dp)
             .clip(shapes.full)
             .semantics { contentDescription = tabsDesc }
             .clickable(role = Role.Button) { tabSwitcherOpen = true },
         ) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .size(26.dp)
-              .clip(shapes.xs)
-              .background(colors.surfaceSunken),
-          ) {
+          Box(contentAlignment = Alignment.Center) {
             Text(
               text = if (controller.tabs.size > 99) ":D" else controller.tabs.size.toString(),
-              style = typography.numeralS,
+              style = typography.label,
               color = colors.textPrimary,
               maxLines = 1,
             )
           }
         }
 
-        // 4. Chrome 3-Dot Overflow Menu
+        // 4. Tonal circular 3-Dot Overflow Menu
         Box {
           val menuDesc = stringResource(Res.string.browser_menu)
-          IconButton(onClick = { menuOpen = true }) {
-            KetchIconImage(
-              icon = KetchIcon.More,
-              size = 20.dp,
-              tint = colors.textSecondary,
-            )
-          }
+          ExpressiveTonalIconButton(
+            icon = KetchIcon.More,
+            onClick = { menuOpen = true },
+            modifier = Modifier.semantics { contentDescription = menuDesc },
+          )
           DropdownMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
@@ -567,33 +604,7 @@ internal fun BrowserScreen(
       }
     }
 
-    // Thin straight M3 LinearProgressIndicator (never squiggly)
-    AnimatedVisibility(
-      visible = controller.isLoading,
-      enter = fadeIn(motion.expressiveEffects),
-      exit = fadeOut(motion.expressiveFastEffects),
-    ) {
-      LinearProgressIndicator(
-        progress = { controller.progress.coerceIn(0.05f, 1f) },
-        color = colors.accent,
-        trackColor = colors.surfaceSunken,
-        drawStopIndicator = {},
-        modifier = Modifier.fillMaxWidth().height(2.5.dp),
-      )
-    }
 
-    if (controller.currentUrl.isEmpty()) {
-      ChromeNewTabPage(
-        onSubmit = submitAddress,
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-      )
-    } else {
-      PlatformWebView(
-        controller = controller,
-        onDownloadCaptured = openCapture,
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-      )
-    }
   }
 
   // Material 3 ModalBottomSheet Page Media Grabber (Pictures & Videos)
@@ -960,9 +971,9 @@ private fun ChromeNewTabPage(
             .padding(vertical = spacing.s1),
         ) {
           Surface(
-            color = colors.surfaceSunken,
+            color = colors.surface,
             shape = shapes.full,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(52.dp),
           ) {
             Box(contentAlignment = Alignment.Center) {
               Text(

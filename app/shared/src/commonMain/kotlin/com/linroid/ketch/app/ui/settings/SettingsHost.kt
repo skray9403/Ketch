@@ -223,7 +223,7 @@ internal fun SettingsContent(
       null
     }
     val selectDevice = { entry: InstanceEntry -> deviceId = entry.deviceId }
-    val chip: (@Composable () -> Unit)? = device?.let { selected ->
+    val chip: (@Composable () -> Unit)? = device?.takeIf { instances.size > 1 }?.let { selected ->
       { SettingsDeviceChip(instances, selected, onSelect = selectDevice) }
     }
     val systemDeviceName = instances.firstOrNull { it is EmbeddedInstance }?.label
@@ -331,7 +331,7 @@ internal fun SettingsContent(
             modifier = Modifier.fillMaxSize(),
             jump = jump,
             actions = {
-              if (activeCategory.page.isDevicePage && device != null) {
+              if (activeCategory.page.isDevicePage && device != null && instances.size > 1) {
                 SettingsDeviceChip(
                   devices = instances,
                   selected = device,
@@ -390,7 +390,7 @@ internal fun SettingsContent(
               onBack = { pageName = null },
               content = content,
               jump = jump,
-              actions = if (activePage.page.isDevicePage && device != null) {
+              actions = if (activePage.page.isDevicePage && device != null && instances.size > 1) {
                 { SettingsDeviceChip(instances, device, onSelect = selectDevice) }
               } else {
                 null

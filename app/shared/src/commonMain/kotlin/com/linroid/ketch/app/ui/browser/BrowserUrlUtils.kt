@@ -75,6 +75,7 @@ internal class BrowserController(initialUrl: String = "") {
   var currentUrl: String by mutableStateOf(initialUrl)
   var pageTitle: String by mutableStateOf("")
   var isLoading: Boolean by mutableStateOf(false)
+  var isPageVisible: Boolean by mutableStateOf(initialUrl.isEmpty())
   var progress: Float by mutableFloatStateOf(0f)
   var canGoBack: Boolean by mutableStateOf(false)
   var canGoForward: Boolean by mutableStateOf(false)
@@ -105,6 +106,9 @@ internal class BrowserController(initialUrl: String = "") {
     val normalized = normalizeBrowserInput(rawInput)
     if (normalized.isEmpty()) return
     currentUrl = normalized
+    isLoading = true
+    isPageVisible = false
+    progress = 0.08f
     detectedMedia = emptyList()
     updateActiveTab(url = normalized, title = pageTitle)
     dispatch(BrowserCommand.Load(normalized))
@@ -114,12 +118,18 @@ internal class BrowserController(initialUrl: String = "") {
     currentUrl = ""
     pageTitle = ""
     isLoading = false
+    isPageVisible = true
     progress = 0f
     canGoBack = false
     canGoForward = false
     detectedMedia = emptyList()
     updateActiveTab(url = "", title = "")
     dispatch(BrowserCommand.Stop)
+  }
+
+  fun addDetectedMedia(item: BrowserMediaItem) {
+    if (detectedMedia.any { it.url == item.url }) return
+    detectedMedia = (listOf(item) + detectedMedia).take(40)
   }
 
   fun goBack() {
@@ -168,8 +178,9 @@ internal class BrowserController(initialUrl: String = "") {
     activeTabId = tab.id
     currentUrl = tab.url
     pageTitle = tab.title
-    isLoading = false
-    progress = 0f
+    isLoading = tab.url.isNotEmpty()
+    isPageVisible = tab.url.isEmpty()
+    progress = if (tab.url.isNotEmpty()) 0.08f else 0f
     canGoBack = false
     canGoForward = false
     detectedMedia = emptyList()

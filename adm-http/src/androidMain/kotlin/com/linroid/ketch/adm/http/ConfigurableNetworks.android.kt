@@ -5,6 +5,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.linroid.ketch.adm.http.rules.AdmEngineDefaults
 import com.linroid.ketch.adm.http.rules.HostRuleRegistry
+import com.linroid.ketch.adm.http.rules.defaultSiteWorkaroundRules
 import com.linroid.ketch.api.NetworkInterfaceInfo
 import com.linroid.ketch.api.NetworkKind
 import com.linroid.ketch.core.engine.ConfigurableNetworkHttpEngine
@@ -18,7 +19,7 @@ import java.net.HttpURLConnection
  */
 fun AdmHttpEngine.Companion.withNetworkInterfaces(
   connectivityManager: ConnectivityManager,
-  hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(),
+  hostRuleRegistry: HostRuleRegistry = HostRuleRegistry(defaultSiteWorkaroundRules()),
   engineDefaults: AdmEngineDefaults = AdmEngineDefaults(),
   transportConfig: UrlConnectionTransportConfig = UrlConnectionTransportConfig(),
 ): ConfigurableNetworkHttpEngine = ConfigurableNetworkHttpEngine(

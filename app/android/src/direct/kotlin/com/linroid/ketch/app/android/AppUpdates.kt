@@ -53,10 +53,13 @@ internal fun createAppUpdates(
         Intent(app, UpdateInstallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       )
     },
-    automaticChecks = !BuildConfig.DEBUG,
+    automaticChecks = !BuildConfig.DEBUG && !BuildConfig.APPLICATION_ID.endsWith(".expressive"),
     onNotice = { state -> postAppUpdateNotice(state, controller.messages, updater, showNotes) },
   )
-  updater.setCheckAutomatically(app.configStore.load().desktop.checkForUpdates)
+  updater.setCheckAutomatically(
+    app.configStore.load().desktop.checkForUpdates &&
+      !BuildConfig.APPLICATION_ID.endsWith(".expressive"),
+  )
   // The screen asks for the updater while it composes, so this waits for the main thread.
   scope.launch(Dispatchers.Main) {
     val appSettings = controller.appSettings

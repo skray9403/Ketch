@@ -232,14 +232,15 @@ private fun GroupHeader(
   } else {
     stringResource(Res.string.downloads_group_expanded)
   }
+  val touch = KetchTheme.density == KetchDensity.Comfortable
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s1),
     modifier = Modifier
       .fillMaxWidth()
       .height(height)
-      .background(colors.surface)
-      .rowDivider(colors.hairline)
+      .background(if (touch) colors.canvas else colors.surface)
+      .then(if (touch) Modifier else Modifier.rowDivider(colors.hairline))
       .focusRing(focus.visible, KetchTheme.shapes.xs, colors.focusRing, gap = -spacing.s0_5)
       .ketchClickable(
         interactions = interactions,

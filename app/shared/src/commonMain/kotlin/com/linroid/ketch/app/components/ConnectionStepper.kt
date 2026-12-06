@@ -225,7 +225,7 @@ fun ConnectionStepper(
 @Composable
 private fun StepButton(plus: Boolean, description: String, enabled: Boolean, onClick: () -> Unit) {
   val colors = KetchTheme.colors
-  val shape = KetchTheme.shapes.sm
+  val shape = KetchTheme.shapes.full
   val side = KetchTheme.density.buttonSmall
   val interactions = remember { MutableInteractionSource() }
   val overlay = rememberInteractionOverlay(interactions, enabled)
@@ -236,13 +236,12 @@ private fun StepButton(plus: Boolean, description: String, enabled: Boolean, onC
       .focusRing(focus.visible, shape, colors.focusRing)
       .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
       .size(side)
-      .background(colors.surface, shape)
+      .background(colors.accentSoft, shape)
       .background(overlay, shape)
-      .border(1.dp, colors.borderStrong, shape)
       .semantics { contentDescription = description }
       .ketchClickable(interactions, focus, enabled = enabled, onClick = onClick),
   ) {
-    StepGlyph(plus, KetchTheme.density.controlGlyph, colors.textPrimary)
+    StepGlyph(plus, KetchTheme.density.controlGlyph, colors.accentText)
   }
 }
 

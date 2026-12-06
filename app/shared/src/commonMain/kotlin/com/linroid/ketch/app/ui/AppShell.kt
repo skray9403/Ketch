@@ -2,6 +2,7 @@ package com.linroid.ketch.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -550,23 +551,16 @@ private fun PhoneMainShell(
       shell.show(AppDestination.Browser)
     }
   }
-  val barMotion = KetchTheme.motion
   PhoneScaffold(
     chrome = shell.chrome,
     topBar = {
-      AnimatedVisibility(
-        visible = shell.destination != AppDestination.Browser,
-        enter = expandVertically(barMotion.expressiveIntSize) + fadeIn(barMotion.expressiveEffects),
-        exit = shrinkVertically(barMotion.expressiveIntSize) + fadeOut(barMotion.expressiveFastEffects),
-      ) {
-        PhoneTopBar(
-          shell = shell,
-          showsBottomBar = showsBottomBar,
-        )
-      }
+      PhoneTopBar(
+        shell = shell,
+        showsBottomBar = showsBottomBar,
+      )
     },
     banners = { BannerHost(appState) },
-    bottomBar = if (showsBottomBar) {
+    bottomBar = if (showsBottomBar && !(downloads && selecting)) {
       {
         PhoneBottomBar(
           destinations = destinations,
@@ -588,8 +582,8 @@ private fun PhoneMainShell(
           .padding(
             bottom = when {
               !downloads -> clearance + spacing.s2
-              selecting -> compactSelectionBarHeight + spacing.s2
-              else -> KetchLayout.FabClearance
+              selecting -> compactSelectionBarHeight + spacing.s3
+              else -> KetchLayout.FabClearance + spacing.s4
             },
           ),
       )
@@ -623,9 +617,8 @@ private fun PhoneMainShell(
         reduced = motion.reduced,
       ),
       transitionSpec = {
-        (fadeIn(motion.expressiveEffects) +
-          scaleIn(motion.expressiveSpatial, initialScale = 0.96f)) togetherWith
-          fadeOut(motion.expressiveFastEffects)
+        fadeIn(tween(durationMillis = 180, delayMillis = 60)) togetherWith
+          fadeOut(tween(durationMillis = 90))
       },
       label = "phone_destination",
     ) { destination ->

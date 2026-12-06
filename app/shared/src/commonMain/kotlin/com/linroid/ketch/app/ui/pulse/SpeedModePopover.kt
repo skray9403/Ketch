@@ -1,7 +1,9 @@
 package com.linroid.ketch.app.ui.pulse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.SpeedLimit
@@ -20,7 +23,7 @@ import com.linroid.ketch.api.SpeedLimitMode
 import com.linroid.ketch.app.components.KetchButton
 import com.linroid.ketch.app.components.KetchButtonSize
 import com.linroid.ketch.app.components.KetchButtonVariant
-import com.linroid.ketch.app.components.KetchCheckbox
+import com.linroid.ketch.app.components.KetchSwitch
 import com.linroid.ketch.app.components.KetchEyebrow
 import com.linroid.ketch.app.components.KetchSegmented
 import com.linroid.ketch.app.components.SpeedLimitPicker
@@ -150,16 +153,25 @@ internal fun ColumnScope.SpeedModeOptions(
     pending = command.pending,
   )
   if (controller != null) {
-    Spacer(Modifier.height(spacing.s2))
-    KetchCheckbox(
-      checked = asSlowLane,
-      onCheckedChange = { asSlowLane = it },
-      label = stringResource(Res.string.pulse_use_as_slow_lane),
-    )
+    Spacer(Modifier.height(spacing.s3))
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s3),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Text(
+        text = stringResource(Res.string.pulse_use_as_slow_lane),
+        style = KetchTheme.typography.body,
+        color = colors.textPrimary,
+        modifier = Modifier.weight(1f),
+      )
+      KetchSwitch(
+        checked = asSlowLane,
+        onCheckedChange = { asSlowLane = it },
+      )
+    }
   }
-  Spacer(Modifier.height(spacing.s3))
-  Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.divider))
-  Spacer(Modifier.height(spacing.s2))
+  Spacer(Modifier.height(spacing.s4))
   SpeedSettingsButton(state, device?.deviceId, onOpenSettings)
 }
 
@@ -199,8 +211,8 @@ internal fun SpeedSettingsButton(state: AppState, deviceId: String?, onOpenSetti
       onOpenSettings()
       state.openSettings(SettingsTarget(SettingsTarget.Page.Speed, deviceId))
     },
-    variant = KetchButtonVariant.Ghost,
-    size = KetchButtonSize.Small,
+    variant = KetchButtonVariant.Tonal,
+    size = KetchButtonSize.Medium,
     leadingIcon = KetchIcon.Settings,
   )
 }

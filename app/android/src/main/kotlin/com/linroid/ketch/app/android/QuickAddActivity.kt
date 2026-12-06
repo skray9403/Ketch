@@ -68,6 +68,26 @@ class QuickAddActivity : ComponentActivity() {
     // Once per share: a window recreated on rotation keeps the model and its sheet.
     if (!model.offered) {
       model.offered = true
+      // Webpage links shared from social/browser apps (e.g. Instagram posts/reels) should open
+      // inside Ketch's built-in browser with media sniffing rather than downloading HTML.
+      if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_PROCESS_TEXT) {
+        val rawShared = sharedText(intent)
+        val urls = rawShared?.let {
+          Regex("https?://\\S+", RegexOption.IGNORE_CASE).findAll(it).map { m -> m.value }.toList()
+        }.orEmpty()
+        if (urls.size == 1 && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.first())) {
+          val open = Intent(this, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_IN_BROWSER_URL, urls.first())
+            .addFlags(
+              Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
+          startActivity(open)
+          finish()
+          return
+        }
+      }
       val incoming = model.incoming
       val offered = when (intent?.action) {
         Intent.ACTION_VIEW -> viewedLink(intent)?.let { incoming.offerLink(it, LinkSource.OpenUrl) }
@@ -133,6 +153,7 @@ private fun QuickAddSheet(controller: AppController, onClosed: () -> Unit) {
     accent = settings.accent,
     density = settings.ui.density,
     reduceMotion = settings.ui.reduceMotion || rememberReduceMotion(),
+    dynamicColor = settings.ui.dynamicColor,
   ) {
     CompositionLocalProvider(LocalAppState provides state) {
       // The window and its sheet go together, so nothing is left to finish in the background.

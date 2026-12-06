@@ -435,12 +435,14 @@ private fun Toolbar(
         modifier = Modifier.align(Alignment.CenterVertically),
       )
     }
-    KetchChip(
-      label = stringResource(Res.string.connections_filter_all),
-      selected = source == null,
-      onClick = { onSource(null) },
-      count = total,
-    )
+    if (filters.isNotEmpty() || !showStatus) {
+      KetchChip(
+        label = stringResource(Res.string.connections_filter_all),
+        selected = source == null,
+        onClick = { onSource(null) },
+        count = total,
+      )
+    }
     for (filter in filters) {
       KetchChip(
         label = filter.label,

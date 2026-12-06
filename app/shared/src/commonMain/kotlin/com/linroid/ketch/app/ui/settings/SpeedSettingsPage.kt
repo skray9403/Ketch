@@ -194,6 +194,7 @@ fun SpeedSettingsPage(state: AppState, device: InstanceEntry) {
           value = config.speedLimit,
           onCommit = model::setFullSpeedCap,
           presets = speedChoices(SpeedLimitPickerPresets, config.speedLimit),
+          chipContainerColor = KetchTheme.colors.canvas,
         )
       }
     }
@@ -271,6 +272,7 @@ private fun LimitsGroup(
         value = cap,
         onCommit = model::setFullSpeedCap,
         presets = speedChoices(SpeedLimitPickerPresets, cap),
+        chipContainerColor = KetchTheme.colors.canvas,
       )
     }
     val suggestion = speedLimitText(suggested).resolve()
@@ -290,6 +292,7 @@ private fun LimitsGroup(
         value = slowLane,
         presets = speedChoices(slowLanePresets(suggested), slowLane),
         onCommit = { limit -> model.setSlowLane(limit.takeUnless { it == suggested }) },
+        chipContainerColor = KetchTheme.colors.canvas,
         caption = if (!cap.isUnlimited && cap.bytesPerSecond < slowLane.bytesPerSecond) {
           stringResource(Res.string.settings_speed_slow_lane_capped, speedLimitText(cap).resolve())
         } else {
@@ -316,7 +319,7 @@ private fun RulesGroup(settings: SpeedSettings, model: SpeedSettingsModel) {
       KetchButton(
         text = stringResource(Res.string.settings_speed_rule_add),
         onClick = { model.setRules(rules + newSpeedRule()) },
-        variant = KetchButtonVariant.Ghost,
+        variant = KetchButtonVariant.Tonal,
         size = KetchButtonSize.Small,
         leadingIcon = KetchIcon.Plus,
         enabled = canAdd,

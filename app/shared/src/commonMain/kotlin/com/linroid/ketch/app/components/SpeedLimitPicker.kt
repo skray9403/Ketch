@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -119,6 +120,7 @@ fun SpeedLimitPicker(
   caption: String? = null,
   enabled: Boolean = true,
   pending: Boolean = false,
+  chipContainerColor: Color = KetchTheme.colors.surface,
 ) {
   val spacing = KetchTheme.spacing
   var requested by rememberRequested(value, pending)
@@ -175,6 +177,7 @@ fun SpeedLimitPicker(
           label = speedLimitText(preset).resolve(),
           selected = shown == preset,
           enabled = enabled,
+          containerColor = chipContainerColor,
           onClick = {
             debounce.cancel()
             customOpen = false
@@ -186,6 +189,7 @@ fun SpeedLimitPicker(
         label = stringResource(Res.string.component_limit_custom),
         selected = !isPreset,
         enabled = enabled,
+        containerColor = chipContainerColor,
         onClick = {
           customOpen = true
           focusField = true

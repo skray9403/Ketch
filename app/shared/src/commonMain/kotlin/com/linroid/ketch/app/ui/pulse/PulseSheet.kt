@@ -3,6 +3,7 @@ package com.linroid.ketch.app.ui.pulse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,7 +216,7 @@ internal fun PulseSummary(pulse: PulseState, limit: Long?, onShowTab: (StatusFil
         )
       }
       Spacer(Modifier.weight(1f))
-      if (device != null) {
+      if (device != null && (pulse.devices.size > 1 || !online)) {
         Text(
           text = listOf(device.name, healthText(device.health)).joinText().resolve(),
           style = KetchTheme.typography.caption,
@@ -227,12 +228,20 @@ internal fun PulseSummary(pulse: PulseState, limit: Long?, onShowTab: (StatusFil
       }
     }
     KetchEyebrow(stringResource(Res.string.pulse_last_minute))
-    KetchSpeedChart(
-      bands = listOf(SpeedBand(pulse.history, colors.accent)),
-      limits = listOfNotNull(limit?.let { SpeedLimitLine(it) }),
-      slots = CHART_SLOTS,
-      modifier = Modifier.fillMaxWidth().height(ChartHeight),
-    )
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(KetchTheme.shapes.card)
+        .background(colors.surface)
+        .padding(spacing.s3),
+    ) {
+      KetchSpeedChart(
+        bands = listOf(SpeedBand(pulse.history, colors.accent)),
+        limits = listOfNotNull(limit?.let { SpeedLimitLine(it) }),
+        slots = CHART_SLOTS,
+        modifier = Modifier.fillMaxWidth().height(ChartHeight),
+      )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s2)) {
       CountTile(pulse.counts.downloading, StatusFilter.Downloading, onShowTab)
       CountTile(pulse.counts.waiting, StatusFilter.Waiting, onShowTab)
@@ -301,7 +310,7 @@ private fun RowScope.CountTile(
 
 private const val CHART_SLOTS = 60
 private val ChartHeight = 96.dp
-private val DiskBarHeight = 4.dp
+private val DiskBarHeight = 8.dp
 private val TileHeight = 56.dp
 private val ChevronSize = 12.dp
 // The room the line must leave the mini strip after its chevron.

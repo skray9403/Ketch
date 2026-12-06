@@ -59,6 +59,7 @@ import com.linroid.ketch.app.state.label
 import com.linroid.ketch.app.theme.KetchAccent
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.theme.darkKetchColors
+import com.linroid.ketch.app.theme.isDynamicColorActive
 import com.linroid.ketch.app.theme.lightKetchColors
 import com.linroid.ketch.config.CloseAction
 import com.linroid.ketch.config.DensityMode
@@ -160,10 +161,29 @@ fun GeneralSettings(state: AppState, systemDeviceName: String?) {
         )
       },
     )
+    if (isDynamicColorActive()) {
+      SettingsSwitchRow(
+        title = "Dynamic color",
+        description = "Match colors to your wallpaper",
+        checked = ui.dynamicColor,
+        onCheckedChange = { on -> appSettings.saveUi { it.copy(dynamicColor = on) } },
+      )
+    }
     SettingsRow(
       title = stringResource(Res.string.settings_general_accent),
+      description = if (isDynamicColorActive() && ui.dynamicColor) {
+        "Turn off Dynamic color or tap a swatch to use a custom accent."
+      } else {
+        null
+      },
       trailing = {
-        AccentPicker(selected = appSettings.accent, onSelect = { appSettings.saveAccent(it) })
+        AccentPicker(
+          selected = appSettings.accent,
+          onSelect = { chosen ->
+            if (ui.dynamicColor) appSettings.saveUi { it.copy(dynamicColor = false) }
+            appSettings.saveAccent(chosen)
+          },
+        )
       },
     )
     SettingsRow(
@@ -452,9 +472,9 @@ private fun AccentPicker(selected: KetchAccent, onSelect: (KetchAccent) -> Unit)
   }
 }
 
-private val SwatchSize = 22.dp
-private val SwatchRing = 30.dp
-private val SwatchItemWidth = 52.dp
+private val SwatchSize = 28.dp
+private val SwatchRing = 36.dp
+private val SwatchItemWidth = 56.dp
 
 /** How large the app draws its windows' content, picked from [ZoomLevels]. */
 @Composable

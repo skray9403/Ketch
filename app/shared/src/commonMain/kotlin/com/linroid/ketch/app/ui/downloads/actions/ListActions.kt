@@ -223,17 +223,19 @@ internal fun TaskRowFrame(
   val selected = actions.isSelected(row.key)
   val keyboard = actions.keyboard
   val focused = keyboard.hasFocus && actions.selection.focusedKey == row.key
+  val pointer = KetchTheme.density == KetchDensity.Compact
   val fill by animateColorAsState(
     targetValue = when {
+      selected && !pointer -> colors.accentSoft
       selected && keyboard.hasFocus -> colors.rowSelectedFocused
       selected -> colors.rowSelected
       hovered -> colors.surfaceHover
+      !pointer -> colors.surface
       // Fades by alpha alone: Color.Transparent is transparent black, which flashes grey.
       else -> colors.surfaceHover.copy(alpha = 0f)
     },
     animationSpec = motion.expressiveColor,
   )
-  val pointer = KetchTheme.density == KetchDensity.Compact
   val state = RowFrameState(hovered, selected, isSelectionMode(actions.selection.count, pointer))
   val selectLabel = stringResource(Res.string.downloads_row_select)
   val actionsLabel = stringResource(Res.string.downloads_row_show_actions)
@@ -246,7 +248,7 @@ internal fun TaskRowFrame(
       .background(fill)
       .drawWithContent {
         drawContent()
-        if (selected) {
+        if (selected && pointer) {
           val bar = spacing.s0_5.toPx()
           val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - bar
           drawRect(colors.accent, Offset(start, 0f), Size(bar, size.height))

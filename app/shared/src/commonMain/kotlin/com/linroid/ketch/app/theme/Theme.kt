@@ -65,6 +65,7 @@ fun KetchTheme(
   reduceMotion: Boolean = rememberReduceMotion(),
   windowChrome: WindowChrome = LocalWindowChrome.current,
   zoom: Float = 1f,
+  dynamicColor: Boolean = true,
   content: @Composable () -> Unit,
 ) {
   ProvideLoadEnvironment()
@@ -72,7 +73,7 @@ fun KetchTheme(
   val base = LocalDensity.current
   val zoomed = remember(base, zoom) { Density(base.density * zoom, base.fontScale) }
   CompositionLocalProvider(LocalDensity provides zoomed) {
-    KetchTokens(darkTheme, accent, density, reduceMotion, windowChrome.zoomed(zoom), content)
+    KetchTokens(darkTheme, accent, density, reduceMotion, windowChrome.zoomed(zoom), dynamicColor, content)
   }
 }
 
@@ -85,13 +86,14 @@ private fun KetchTokens(
   density: DensityMode,
   reduceMotion: Boolean,
   windowChrome: WindowChrome,
+  dynamicColor: Boolean,
   content: @Composable () -> Unit,
 ) {
   DensityHost(density) { resolvedDensity ->
     val baseColors = remember(darkTheme, accent) {
       if (darkTheme) darkKetchColors(accent) else lightKetchColors(accent)
     }
-    val colors = platformDynamicKetchColors(darkTheme, baseColors)
+    val colors = if (dynamicColor) platformDynamicKetchColors(darkTheme, baseColors) else baseColors
     val typography = rememberKetchTypography(resolvedDensity)
     val shapes = remember(resolvedDensity) { ketchShapes(resolvedDensity) }
     val elevation = remember(darkTheme) { ketchElevation(darkTheme) }

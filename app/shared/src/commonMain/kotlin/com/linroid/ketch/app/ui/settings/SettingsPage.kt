@@ -243,7 +243,7 @@ internal fun SettingsCategoryPage(
         }
         Text(
           text = category.titleText.resolve(),
-          style = KetchTheme.typography.titleL,
+          style = KetchTheme.typography.largeTitle,
           color = colors.textPrimary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
