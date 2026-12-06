@@ -25,10 +25,10 @@ import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.LaneStrip
 import com.linroid.ketch.app.components.LaneStripDefaults
 import com.linroid.ketch.app.i18n.resolve
+import com.linroid.ketch.app.i18n.sizeText
+import com.linroid.ketch.app.i18n.speedText
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.sizeText
-import com.linroid.ketch.app.state.speedText
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.util.displayName
 import kotlinx.coroutines.launch
