@@ -24,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
+import com.linroid.ketch.app.feedback.AndroidNotifier
 import com.linroid.ketch.app.feedback.AppMessage
 import com.linroid.ketch.app.feedback.MessageLevel
 import com.linroid.ketch.app.feedback.MessagePlacement
@@ -37,12 +38,14 @@ import com.linroid.ketch.app.state.LinkSource
 import com.linroid.ketch.app.state.LocalAppState
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.intake.IntakeHost
+import com.linroid.ketch.app.ui.intake.LiteFlyoutSheet
 import com.linroid.ketch.config.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -65,12 +68,34 @@ class QuickAddActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    // Once per share: a window recreated on rotation keeps the model and its sheet.
-    if (!model.offered) {
-      model.offered = true
-      // Webpage links shared from social/browser apps (e.g. Instagram posts/reels) should open
-      // inside Ketch's built-in browser with media sniffing rather than downloading HTML.
-      if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_PROCESS_TEXT) {
+    val action = intent?.action
+    if (action == AndroidNotifier.ACTION_LITE_FLYOUT) {
+      model.connect()
+      setContent {
+        val controller = model.controller ?: return@setContent
+        LiteFlyoutHost(
+          controller = controller,
+          onOpenFullApp = {
+            startActivity(
+              Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                  Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                  Intent.FLAG_ACTIVITY_CLEAR_TOP,
+              ),
+            )
+            finish()
+          },
+          onClosed = ::finish,
+        )
+      }
+      return
+    }
+    // Lite Mode for external download intents (e.g. Firefox, Titanium, or direct download links):
+    // immediately enqueue in the background so the live activity notification starts without
+    // opening the full app or blocking with an intake dialog.
+    val liteUrl = when (action) {
+      Intent.ACTION_VIEW -> viewedLink(intent)
+      Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT -> {
         val rawShared = sharedText(intent)
         val urls = rawShared?.let {
           Regex("https?://\\S+", RegexOption.IGNORE_CASE).findAll(it).map { m -> m.value }.toList()
@@ -87,9 +112,27 @@ class QuickAddActivity : ComponentActivity() {
           finish()
           return
         }
+        urls.singleOrNull()?.takeIf { com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(it) }
       }
+      else -> null
+    }
+    if (liteUrl != null) {
+      model.connect()
+      model.startLiteDownload(liteUrl) { started ->
+        Toast.makeText(
+          this,
+          if (started) "Download started" else getString(R.string.quick_add_no_link),
+          Toast.LENGTH_SHORT,
+        ).show()
+        finish()
+      }
+      return
+    }
+    // Once per share: a window recreated on rotation keeps the model and its sheet.
+    if (!model.offered) {
+      model.offered = true
       val incoming = model.incoming
-      val offered = when (intent?.action) {
+      val offered = when (action) {
         Intent.ACTION_VIEW -> viewedLink(intent)?.let { incoming.offerLink(it, LinkSource.OpenUrl) }
         else -> sharedText(intent)?.let { incoming.offerText(it, LinkSource.Share) }
       } == true
@@ -126,6 +169,38 @@ class QuickAddActivity : ComponentActivity() {
  * The add sheet alone, in the app's theme, for the links [controller] was handed. Calls
  * [onClosed] once the sheet has opened and closed again.
  */
+@Composable
+private fun LiteFlyoutHost(
+  controller: AppController,
+  onOpenFullApp: () -> Unit,
+  onClosed: () -> Unit,
+) {
+  val state = controller.state
+  val settings = controller.appSettings
+  val nightMode = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK
+  val darkTheme = when (settings.themeMode) {
+    ThemeMode.System -> nightMode == Configuration.UI_MODE_NIGHT_YES
+    ThemeMode.Light -> false
+    ThemeMode.Dark -> true
+  }
+  SystemAppearance(darkTheme.takeIf { settings.themeMode != ThemeMode.System })
+  KetchTheme(
+    darkTheme = darkTheme,
+    accent = settings.accent,
+    density = settings.ui.density,
+    reduceMotion = settings.ui.reduceMotion || rememberReduceMotion(),
+    dynamicColor = settings.ui.dynamicColor,
+  ) {
+    CompositionLocalProvider(LocalAppState provides state) {
+      LiteFlyoutSheet(
+        state = state,
+        onOpenFullApp = onOpenFullApp,
+        onDismiss = onClosed,
+      )
+    }
+  }
+}
+
 @Composable
 private fun QuickAddSheet(controller: AppController, onClosed: () -> Unit) {
   val state = controller.state
@@ -197,6 +272,17 @@ internal class QuickAddModel(application: Application) : AndroidViewModel(applic
     val app = getApplication<Application>()
     val intent = Intent(app, KetchService::class.java)
     bound = app.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+  }
+
+  /** Starts a single external download in Lite Mode as soon as the service connects. */
+  fun startLiteDownload(url: String, onDone: (Boolean) -> Unit) {
+    if (offered) return
+    offered = true
+    lingering.launch {
+      val ready = snapshotFlow { controller }.filterNotNull().first()
+      ready.state.quickAdd(listOf(url)).join()
+      onDone(true)
+    }
   }
 
   override fun onCleared() {

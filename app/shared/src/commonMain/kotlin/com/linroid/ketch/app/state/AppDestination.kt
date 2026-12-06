@@ -5,7 +5,6 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.shell_destination_browser
-import ketch.app.shared.generated.resources.shell_destination_connections
 import ketch.app.shared.generated.resources.shell_destination_downloads
 
 /**
@@ -19,10 +18,6 @@ enum class AppDestination(val label: UiText, val icon: KetchIcon) {
   Browser(
     Res.string.shell_destination_browser.text(),
     KetchIcon.Globe,
-  ),
-  Connections(
-    Res.string.shell_destination_connections.text(),
-    KetchIcon.Lanes,
   );
 
   companion object {

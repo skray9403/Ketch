@@ -196,6 +196,7 @@ class KetchService : Service() {
         if (isForeground && latestStatus.isRequired) enterForeground(ongoing())
       }
       AndroidNotifier.ACTION_PAUSE_ALL -> pauseAll()
+      AndroidNotifier.ACTION_CANCEL_ALL -> cancelAll()
     }
     return START_STICKY
   }
@@ -331,6 +332,24 @@ class KetchService : Service() {
       log.i { "Pausing all downloads from the notification" }
       pauseActiveTasks({ embedded.tasks.value }).failures.forEach { (task, e) ->
         log.w { "Couldn't pause taskId=${task.taskId}: ${e.describeCauses()}" }
+      }
+    }
+  }
+
+  private fun cancelAll() {
+    val embedded = instanceManager.embedded ?: return
+    scope.launch {
+      log.i { "Cancelling all downloads from the notification" }
+      embedded.tasks.value.filter { task ->
+        val s = task.state.value
+        s is com.linroid.ketch.api.DownloadState.Downloading ||
+          s is com.linroid.ketch.api.DownloadState.Queued ||
+          s is com.linroid.ketch.api.DownloadState.Paused ||
+          s is com.linroid.ketch.api.DownloadState.Scheduled
+      }.forEach { task ->
+        runCatching { task.cancel() }.onFailure { e ->
+          log.w { "Couldn't cancel taskId=${task.taskId}: ${e.describeCauses()}" }
+        }
       }
     }
   }

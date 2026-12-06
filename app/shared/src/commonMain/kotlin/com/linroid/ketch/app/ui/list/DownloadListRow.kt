@@ -39,8 +39,8 @@ import com.linroid.ketch.app.components.KetchFileTypeChip
 import com.linroid.ketch.app.components.KetchFileTypeChipDefaults
 import com.linroid.ketch.app.components.KetchIconButton
 import com.linroid.ketch.app.components.KetchSpinner
+import com.linroid.ketch.app.components.LaneStrip
 import com.linroid.ketch.app.components.LaneStripDefaults
-import com.linroid.ketch.app.components.ProgressStrip
 import com.linroid.ketch.app.components.PriorityGlyph
 import com.linroid.ketch.app.components.StatusDot
 import com.linroid.ketch.app.i18n.SEPARATOR
@@ -182,9 +182,10 @@ private fun RowBody(
           overflow = TextOverflow.Ellipsis,
         )
         if (lanes) {
-          ProgressStrip(
+          LaneStrip(
             state = row.state,
-            stalled = row.content.status == RowStatus.Stalled,
+            segments = row.segments,
+            height = LaneStripDefaults.CellHeight,
             onCompletionShown = completion::onSheenShown,
             modifier = Modifier.fillMaxWidth().padding(top = spacing.s1),
           )

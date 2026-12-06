@@ -131,7 +131,11 @@ internal fun rememberPageClipboard(): SystemClipboard =
  */
 internal fun addClipboardLink(state: AppState, link: ClipboardLink.Found) {
   state.appSettings.saveUi { it.copy(lastClipHash = link.hash) }
-  state.quickAdd(listOf(link.url))
+  if (isDirectDownloadUrl(link.url)) {
+    state.quickAdd(listOf(link.url))
+  } else {
+    state.openInBrowser(link.url)
+  }
 }
 
 /** "ubuntu-24.04.iso · releases.ubuntu.com" for a link on the clipboard. */

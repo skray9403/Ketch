@@ -786,6 +786,14 @@ class AppState(
       val entry = target ?: run {
         return@launch
       }
+      if (urls.size == 1 && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.single())) {
+        val url = urls.single()
+        val resolved = runCatching { entry.instance.api.resolve(ResolveInput.Url(url)) }.getOrNull()
+        if (resolved?.contentType?.startsWith("text/html", ignoreCase = true) == true) {
+          openInBrowser(url)
+          return@launch
+        }
+      }
       val defaults = appSettings.ui.intake[entry.deviceId] ?: IntakePreferences()
       val folder = defaults.folder?.let { folderDestination(entry, it) }
       val requests = urls.mapNotNull { url ->
@@ -807,7 +815,7 @@ class AppState(
       }
       if (requests.isEmpty()) return@launch
       rememberTarget(IntakeKind.Links, entry)
-      if (statusFilter != StatusFilter.All) statusFilter = StatusFilter.All
+      showDownloads(StatusFilter.All)
       addRequests(entry, requests, offerOptions = true)
     }
 

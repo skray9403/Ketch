@@ -56,7 +56,6 @@ import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.browser.BrowserScreen
 import com.linroid.ketch.app.ui.common.predictiveBackTransform
-import com.linroid.ketch.app.ui.connections.ConnectionsScreen
 import com.linroid.ketch.app.ui.downloads.DownloadsScreen
 import com.linroid.ketch.app.ui.downloads.actions.compactSelectionBarHeight
 import com.linroid.ketch.app.ui.downloads.actions.isSelectionMode
@@ -436,7 +435,6 @@ private fun Destination(
   when (destination) {
     AppDestination.Downloads -> DownloadsScreen(appState, layout.info, Modifier.fillMaxSize())
     AppDestination.Browser -> BrowserScreen(appState)
-    AppDestination.Connections -> ConnectionsScreen(appState)
   }
 }
 

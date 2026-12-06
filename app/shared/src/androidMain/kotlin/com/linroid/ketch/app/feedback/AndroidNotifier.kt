@@ -159,12 +159,13 @@ class AndroidNotifier(
       .setOnlyAlertOnce(true)
       .setSilent(true)
       .setShowWhen(false)
-      .setContentIntent(showIntent(ONGOING_TAG, filter = downloads?.filter))
+      .setContentIntent(liteFlyoutIntent())
       .setDeleteIntent(serviceIntent(ACTION_REPOST_NOTIFICATION))
     if (downloads != null) {
       describe(builder, downloads, presentation)
       val pauseAll = Res.string.notify_action_pause_all.text().load()
       builder.addAction(0, pauseAll, serviceIntent(ACTION_PAUSE_ALL))
+      builder.addAction(0, "Cancel", serviceIntent(ACTION_CANCEL_ALL))
     } else {
       builder.setContentTitle(APP_NAME)
     }
@@ -408,6 +409,13 @@ class AndroidNotifier(
     return PendingIntent.getActivity(context, requestCode(tag, ACTION_MESSAGE), intent, FLAGS)
   }
 
+  private fun liteFlyoutIntent(): PendingIntent {
+    val intent = Intent(ACTION_LITE_FLYOUT)
+      .setClassName(context, "com.linroid.ketch.app.android.QuickAddActivity")
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    return PendingIntent.getActivity(context, requestCode(ONGOING_TAG, ACTION_LITE_FLYOUT), intent, FLAGS)
+  }
+
   private fun serviceIntent(action: String): PendingIntent = PendingIntent.getService(
     context,
     requestCode(ONGOING_TAG, action),
@@ -490,6 +498,12 @@ class AndroidNotifier(
 
     /** Asks the service to pause every running and queued download. */
     const val ACTION_PAUSE_ALL: String = "com.linroid.ketch.app.action.PAUSE_ALL"
+
+    /** Asks the service to cancel every running and queued download. */
+    const val ACTION_CANCEL_ALL: String = "com.linroid.ketch.app.action.CANCEL_ALL"
+
+    /** Opens the lightweight download flyout sheet from the live activity notification. */
+    const val ACTION_LITE_FLYOUT: String = "com.linroid.ketch.app.action.LITE_FLYOUT"
 
     /** Asks the service to post the ongoing notification again after the user dismissed it. */
     const val ACTION_REPOST_NOTIFICATION: String =

@@ -1727,7 +1727,7 @@ class IntakeSession internal constructor(
   /** Makes the Downloads list show the new rows: the All tab, without a search. */
   private fun showNewRows() {
     if (state.searchQuery.isNotBlank()) state.searchQuery = ""
-    if (state.statusFilter != StatusFilter.All) state.showDownloads(StatusFilter.All)
+    state.showDownloads(StatusFilter.All)
   }
 
   /**
