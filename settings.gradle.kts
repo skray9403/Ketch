@@ -30,10 +30,6 @@ dependencyResolutionManagement {
   }
 }
 
-plugins {
-  id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
-
 // Library modules
 include(":adm-http")
 include(":library:core")
