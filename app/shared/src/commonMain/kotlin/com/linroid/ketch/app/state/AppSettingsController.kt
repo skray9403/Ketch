@@ -57,10 +57,10 @@ class AppSettingsController(
   val zoomScale: Float get() = zoom / 100f
 
   /** Whether [zoomIn] has a larger zoom to go to. */
-  val canZoomIn: Boolean get() = zoomLevelAbove(config.appearance.zoom) != null
+  val canZoomIn: Boolean get() = false
 
   /** Whether [zoomOut] has a smaller zoom to go to. */
-  val canZoomOut: Boolean get() = zoomLevelBelow(config.appearance.zoom) != null
+  val canZoomOut: Boolean get() = false
 
   /**
    * The language the UI shows: the tag of one of [AppLanguages], or `null` while it follows the
@@ -135,7 +135,7 @@ class AppSettingsController(
    * at the largest, or above it, the zoom stays.
    */
   fun zoomIn() {
-    zoomLevelAbove(config.appearance.zoom)?.let(::saveZoom)
+    Unit
   }
 
   /**
@@ -143,7 +143,7 @@ class AppSettingsController(
    * at the smallest, or below it, the zoom stays.
    */
   fun zoomOut() {
-    zoomLevelBelow(config.appearance.zoom)?.let(::saveZoom)
+    Unit
   }
 
   /** Persists the normal size, a zoom of 100 %. */

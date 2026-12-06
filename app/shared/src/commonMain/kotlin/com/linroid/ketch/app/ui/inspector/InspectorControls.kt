@@ -48,7 +48,6 @@ import com.linroid.ketch.app.state.LOCAL_DEVICE_ID
 import com.linroid.ketch.app.state.LocalClock
 import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
-import com.linroid.ketch.app.state.isSlowLane
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.downloads.actions.RowActionRunner
 import com.linroid.ketch.app.ui.downloads.actions.connectionEntries
@@ -101,12 +100,7 @@ internal fun InspectorControls(
   val deviceId = rows.first().key.deviceId
   val pulse by state.pulse.state.collectAsState()
   val cap = pulse.devices.firstOrNull { it.deviceId == deviceId }?.cap ?: SpeedLimit.Unlimited
-  val slowLane = deviceId == LOCAL_DEVICE_ID && pulse.mode.isSlowLane
-  val globalName = if (slowLane) {
-    Res.string.inspector_global_slow_lane.text()
-  } else {
-    Res.string.inspector_global_limit.text()
-  }
+  val globalName = Res.string.inspector_global_limit.text()
   fun isPending(label: (TaskRow) -> String): Boolean =
     single != null && (single.key to label(single)) in pending
 
@@ -342,13 +336,7 @@ private fun StartRow(
 ) {
   val zone = remember { TimeZone.currentSystemDefault() }
   val canReschedule = rows.all { it.device.capabilities.canReschedule }
-  val local = rows.first().key.deviceId == LOCAL_DEVICE_ID
-  val speedSettings = state.speedMode?.settings?.collectAsState()?.value
-  val offPeak = if (local && speedSettings != null) {
-    offPeakStart(speedSettings.rules, LocalClock.current.now())
-  } else {
-    null
-  }
+  val offPeak: kotlin.time.Instant? = null
   var asking by remember(rows.map { it.key }) { mutableStateOf<DownloadSchedule?>(null) }
   val running = rows.any { it.state is DownloadState.Downloading }
   val select: (DownloadSchedule) -> Unit = { schedule ->

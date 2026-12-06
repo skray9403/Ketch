@@ -42,7 +42,6 @@ import com.linroid.ketch.app.state.SettingsTarget
 import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.followSegments
-import com.linroid.ketch.app.state.isSlowLane
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.downloads.actions.RowActionDialogs
 import com.linroid.ketch.app.ui.downloads.actions.RowActionRunner
@@ -229,16 +228,13 @@ private fun TaskView(
   onClose: () -> Unit,
 ) {
   val pulse by state.pulse.state.collectAsState()
-  val rates = emptyMap<TaskKey, List<com.linroid.ketch.app.state.SegmentRate>>()
   val device = rememberDeviceLabel(state, row)
   val copier = rememberCopier(state)
   val cap = pulse.devices.firstOrNull { it.deviceId == row.key.deviceId }?.cap
     ?: SpeedLimit.Unlimited
   val slowLane = false
   val reason = inspectorReason(row, slowLane, cap, runner.isFileMissing(row))
-  val stalled = remember(rates, row.key) {
-    rates[row.key].orEmpty().filter { it.stalledFor != null }.mapTo(HashSet()) { it.start }
-  }
+  val stalled = emptySet<Long>()
   var highlight by remember { mutableStateOf<Long?>(null) }
   LaunchedEffect(row.state is DownloadState.Completed) { runner.checkFile(row) }
 

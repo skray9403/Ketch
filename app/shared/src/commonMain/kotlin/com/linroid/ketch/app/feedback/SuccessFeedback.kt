@@ -40,6 +40,7 @@ class SuccessFeedback(
 ) {
   private var last: TimeMark? = null
 
+  /**
    * Plays when [event] is a download finishing that the host reports, as its [delivery] says. A
    * [ActivityEvent.QueueDrained] counts: it replaces the completion that emptied the queue.
    *

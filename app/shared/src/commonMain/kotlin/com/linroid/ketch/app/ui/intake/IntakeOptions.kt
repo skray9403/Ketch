@@ -83,8 +83,6 @@ import com.linroid.ketch.app.state.UserAgentChoice
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.state.folderLabel
 import com.linroid.ketch.app.state.formatSpace
-import com.linroid.ketch.app.state.isSlowLane
-import com.linroid.ketch.app.state.toDeviceHealth
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.inspector.FirstThatFits
 import ketch.app.shared.generated.resources.Res

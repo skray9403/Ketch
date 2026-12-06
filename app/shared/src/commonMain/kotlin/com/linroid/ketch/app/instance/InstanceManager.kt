@@ -115,20 +115,17 @@ class InstanceManager(
 }
 
 private object DisconnectedApi : KetchApi {
+  override val backendLabel: String = "Disconnected"
   override val tasks: StateFlow<List<DownloadTask>> = MutableStateFlow(emptyList())
-  override val status: StateFlow<KetchStatus> = MutableStateFlow(KetchStatus())
-  override suspend fun add(request: DownloadRequest): DownloadTask =
+  override suspend fun start() {}
+  override fun close() {}
+  override suspend fun download(request: DownloadRequest): DownloadTask =
     throw UnsupportedOperationException("No local engine available")
-  override suspend fun pause(taskId: String) {}
-  override suspend fun resume(taskId: String) {}
-  override suspend fun cancel(taskId: String) {}
-  override suspend fun remove(taskId: String, deleteFiles: Boolean) {}
-  override suspend fun retry(taskId: String) {}
-  override suspend fun rename(taskId: String, fileName: String) {}
   override suspend fun resolve(input: ResolveInput): ResolvedSource =
     throw UnsupportedOperationException("No local engine available")
-  override suspend fun getConfig(): DownloadConfig = DownloadConfig()
+  override suspend fun status(): KetchStatus =
+    throw UnsupportedOperationException("No local engine available")
   override suspend fun updateConfig(config: DownloadConfig) {}
-  override suspend fun features(): KetchFeatures = KetchFeatures()
-  override fun close() {}
+  override fun <T> subscribe(interest: Interest<T>, interval: kotlin.time.Duration): Flow<T> =
+    kotlinx.coroutines.flow.emptyFlow()
 }

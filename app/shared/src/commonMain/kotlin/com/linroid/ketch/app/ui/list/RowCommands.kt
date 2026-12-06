@@ -228,7 +228,7 @@ internal class RowCommands(
       RowAction.EditLink,
       RowAction.RetryWithOptions,
       RowAction.EnterCredentials -> state.openIntake(retryRequest(row))
-      RowAction.FindAnotherSource -> state.openDiscover(DiscoverRequest(query = row.name))
+      RowAction.FindAnotherSource -> Unit
       RowAction.OpenSourcePage -> sourcePage(row)?.let(::openPage)
       RowAction.Remove -> state.remove(listOf(task))
       RowAction.StopAndDiscard -> state.cancel(listOf(task))

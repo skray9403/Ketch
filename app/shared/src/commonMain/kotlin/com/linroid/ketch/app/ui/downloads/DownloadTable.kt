@@ -80,7 +80,6 @@ import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.icons.KetchIcon
 import com.linroid.ketch.app.icons.KetchIconImage
-import com.linroid.ketch.app.input.onContextClick
 import com.linroid.ketch.app.platform.HorizontalResizePointerIcon
 import com.linroid.ketch.app.state.ListArrangement
 import com.linroid.ketch.app.state.RowGroup
@@ -244,7 +243,6 @@ private fun TableHeader(
         .height(spacing.tableHeaderHeight)
         .background(colors.surfaceSunken)
         .rowDivider(colors.hairline)
-        .onContextClick(pass = PointerEventPass.Initial) { chooserAt = it }
         .padding(horizontal = TablePadding),
     ) {
       Box(Modifier.width(TableColumn.StatusDotWidth), contentAlignment = Alignment.Center) {

@@ -130,7 +130,7 @@ object ActivityRouting {
   fun deviceNameOf(event: ActivityEvent, manager: InstanceManager): String? {
     val deviceId = deviceIdOf(event) ?: return null
     if (deviceId == (manager.activeInstance.value?.deviceId ?: LOCAL_DEVICE_ID)) return null
-    return manager.instances.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
+    return manager.localEntry?.label ?: deviceId
   }
 
   /** Id of the device [event] happened on. */

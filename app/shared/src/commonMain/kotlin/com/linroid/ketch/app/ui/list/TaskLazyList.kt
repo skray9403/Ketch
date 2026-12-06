@@ -49,10 +49,7 @@ import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchTheme
-import com.linroid.ketch.app.ui.downloads.actions.FollowFocusedRow
 import com.linroid.ketch.app.ui.downloads.actions.ListActions
-import com.linroid.ketch.app.ui.downloads.actions.listKeyboard
-import com.linroid.ketch.app.ui.downloads.actions.pageSizeOf
 import com.linroid.ketch.app.ui.downloads.actions.rubberBand
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.downloads_group_collapsed
@@ -144,7 +141,6 @@ internal fun TaskLazyList(
     val key = focused ?: return@LaunchedEffect
     groups.firstOrNull { group -> group.rows.any { it.key == key } }?.let(collapse::expand)
   }
-  FollowFocusedRow(listState, focused) { key -> indexOf(currentEntries, key) }
   remember(entries) {
     // A list at its top stays there as rows arrive or move, rather than following its first row.
     val atTop = Snapshot.withoutReadObservation {
@@ -156,7 +152,7 @@ internal fun TaskLazyList(
     state = listState,
     contentPadding = contentPadding,
     modifier = modifier
-      .listKeyboard(actions.keyboard, { actions.rows }, { pageSizeOf(listState) })
+      .listKeys(actions.keyboard, { actions.rows }, { 10 })
       .then(
         if (pointer) {
           Modifier.rubberBand(

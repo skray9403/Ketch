@@ -142,7 +142,7 @@ fun DownloadSettings(state: AppState, device: InstanceEntry) {
   }
   val onChange = { updated: DownloadConfig -> controller.updateDownload(updated) }
   FolderGroup(device, config, choosesConflicts = true, onChange = onChange)
-  CategoryGroup(device, { controller.download ?: config }, sortsIntoFolders = true, onChange = onChange)
+  CategoryGroup(device, { controller.download ?: config }, supported = true, onChange = onChange)
   FolderShortcuts(state, device, config)
   SpeedGroup(config, onChange)
   QueueGroup(config, dropsStalls = true, onChange = onChange)

@@ -113,7 +113,7 @@ fun ConnectionsTab(
   key(row.key) {
     ConnectionsTabContent(
       row = row,
-      rates = emptyMap()[row.key].orEmpty(),
+      rates = emptyList(),
       modifier = modifier,
       connectionsPending = (row.key to label) in pending,
       autoValue = autoConnectionsOf(state, listOf(row)),

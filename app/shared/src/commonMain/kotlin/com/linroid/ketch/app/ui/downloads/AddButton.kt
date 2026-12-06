@@ -88,7 +88,3 @@ internal fun clipDescription(name: String, host: String?): UiText =
   } else {
     Res.string.downloads_clip_download_from.text(name, host)
   }
-
-/**
- * Makes the button take drops for the device quick add picks, as the window does around it,
- * reporting whether a drag of links or files is [over][onOver] it. Without a device to add to,

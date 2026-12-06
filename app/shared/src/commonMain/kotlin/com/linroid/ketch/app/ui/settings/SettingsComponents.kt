@@ -114,7 +114,7 @@ fun SettingsGroup(
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   Column(
-    modifier = modifier.settingsAnchor(title.orEmpty()).fillMaxWidth(),
+    modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(spacing.s2),
   ) {
     if (title != null || action != null) {
@@ -176,7 +176,7 @@ fun SettingsRow(
   val colors = KetchTheme.colors
   val spacing = KetchTheme.spacing
   Column(
-    modifier = modifier.settingsAnchor(title).fillMaxWidth()
+    modifier = modifier.fillMaxWidth()
       .clip(KetchTheme.shapes.xs)
       .background(colors.surface)
       .heightIn(min = KetchTheme.density.iconButtonTarget + spacing.s4)

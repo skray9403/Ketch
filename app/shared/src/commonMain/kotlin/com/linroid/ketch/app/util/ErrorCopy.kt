@@ -12,7 +12,6 @@ import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
 import com.linroid.ketch.app.state.DeviceInfo
 import com.linroid.ketch.app.state.RowAction
-import com.linroid.ketch.remote.RemoteApiException
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.error_browser_yours
 import ketch.app.shared.generated.resources.error_canceled
@@ -153,16 +152,8 @@ fun KetchError.toCopy(request: DownloadRequest, retryCount: Int, device: DeviceI
 fun Throwable.toCopy(): ErrorCopy {
   val causes = causeChain()
   val ketchError = causes.firstNotNullOfOrNull { it as? KetchError }
-  val refusal = causes.firstNotNullOfOrNull { it as? RemoteApiException }
   return when {
     ketchError != null -> copyOf(ketchError, request = null, retryCount = 0, device = null)
-    // The server's message says "this device" of itself, which here reads as the user's own.
-    refusal?.errorCode == "path_rejected" -> ErrorCopy(
-      title = Res.string.error_path_rejected.text(),
-      hint = Res.string.error_path_rejected_hint.text(),
-      primary = RowAction.CopyDetails,
-      details = refusal.message,
-    )
     causes.any { it is IOException } -> ErrorCopy(
       title = Res.string.error_connection_lost.text(),
       hint = Res.string.error_check_connection.text(),

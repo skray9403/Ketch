@@ -43,7 +43,6 @@ import com.linroid.ketch.app.state.trackerListName
 import com.linroid.ketch.app.state.trackerListStatusText
 import com.linroid.ketch.app.state.unusedListedTrackers
 import com.linroid.ketch.app.theme.KetchTheme
-import com.linroid.ketch.app.ui.connect.rememberNearbyAccess
 import com.linroid.ketch.config.TorrentEncryptionMode
 import com.linroid.ketch.config.TorrentSettings
 import com.linroid.ketch.config.TorrentUploadMode
@@ -463,7 +462,6 @@ private fun ConnectionsGroup(
   onThisDevice: Boolean,
   onChange: (TorrentSettings) -> Unit,
 ) {
-  val nearby = rememberNearbyAccess()
   SettingsGroup(
     title = stringResource(Res.string.settings_torrent_connections),
     footer = stringResource(Res.string.settings_torrent_connections_footer),
@@ -500,7 +498,6 @@ private fun ConnectionsGroup(
         checked = settings.localDiscovery,
         onCheckedChange = { on ->
           onChange(settings.copy(localDiscovery = on))
-          if (on && onThisDevice) nearby.request(search = false) {}
         },
       )
     }

@@ -1,13 +1,8 @@
 package com.linroid.ketch.app.ui.shell
 
 import androidx.compose.runtime.Composable
-import com.linroid.ketch.app.i18n.resolve
 import com.linroid.ketch.app.state.AppDestination
 import com.linroid.ketch.app.state.AppState
-import ketch.app.shared.generated.resources.Res
-import ketch.app.shared.generated.resources.discover_nav_waiting
-import ketch.app.shared.generated.resources.discover_waiting
-import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * A count over a destination in the navigation.
@@ -27,14 +22,4 @@ internal class NavBadge(
  * own: Discover's requests to open a website that wait for the user's OK.
  */
 @Composable
-internal fun navBadges(state: AppState): Map<AppDestination, NavBadge> {
-  val waiting = state.discoverWaitingCount
-  if (waiting == 0) return emptyMap()
-  val label = AppDestination.Discover.label.resolve()
-  val badge = NavBadge(
-    count = waiting,
-    description = pluralStringResource(Res.plurals.discover_nav_waiting, waiting, label, waiting),
-    countDescription = pluralStringResource(Res.plurals.discover_waiting, waiting, waiting),
-  )
-  return mapOf(AppDestination.Discover to badge)
-}
+internal fun navBadges(state: AppState): Map<AppDestination, NavBadge> = emptyMap()

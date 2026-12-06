@@ -64,7 +64,6 @@ suspend fun AppState.open(link: NotificationLink) {
   val key = link.taskKey
   val deviceId = key?.deviceId ?: link.deviceId ?: LOCAL_DEVICE_ID
   val entry = instances.value.firstOrNull { it.deviceId == deviceId } ?: return
-  if (entry != activeInstance.value) switchInstance(entry)
   link.filter?.let { statusFilter = it }
   if (key == null) return
   val task = withTimeoutOrNull(NotificationLink.TASK_LOAD_TIMEOUT) {

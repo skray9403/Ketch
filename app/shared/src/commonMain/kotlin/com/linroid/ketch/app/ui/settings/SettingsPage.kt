@@ -513,7 +513,6 @@ internal fun SettingsList(
  *   navigation items.
  * @param onSurface whether navigation items sit on a surface rather than on the canvas.
  */
-@Composable
 internal val SettingsCategory.hue: FileTypeHue
   get() = when (this) {
     SettingsCategory.General -> FileTypeHue.Slate

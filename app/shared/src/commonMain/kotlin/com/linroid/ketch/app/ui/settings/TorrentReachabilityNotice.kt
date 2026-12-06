@@ -35,10 +35,8 @@ internal fun TorrentReachabilityNotice(state: AppState, device: InstanceEntry) {
   // A reconnect replaces a remote device's entry and client, and its features arrive later:
   // follow both, so polling moves to the live client.
   val entries by state.instances.collectAsState()
-  val presence by state.instanceManager.presence.collectAsState()
   val entry = entries.firstOrNull { it.deviceId == device.deviceId }
-  val features = presence.firstOrNull { it.deviceId == device.deviceId }?.status?.features
-  val controller = remember(entry, features) { state.torrentControllerOf(device.deviceId) }
+  val controller = remember(entry) { state.torrentControllerOf(device.deviceId) }
     ?: return
   val reachability by produceState<TorrentReachability?>(null, controller) {
     // Older devices do not list it; asking them anyway would only fail.

@@ -209,10 +209,10 @@ private class RowPointerNode(
   private suspend fun PointerInputScope.detect() {
     val apple = false
     awaitEachGesture {
-      val down = awaitAnyButtonDown()
+      val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
       val event = currentEvent
       val keys = event.keyboardModifiers
-      if (event.isContextClick) {
+      if (event.buttons.isSecondaryPressed) {
         down.consume()
         onContextClick(down.position)
         return@awaitEachGesture

@@ -85,17 +85,7 @@ internal fun showsLanes(row: TaskRow, completion: RowCompletion): Boolean =
  * from the app's speed history.
  */
 @Composable
-internal fun rememberStalledLanes(row: TaskRow): Set<Long> {
-  val history = LocalAppState.current.speedHistory
-  val stalled by remember(history, row.key) {
-    history.rates
-      .map { rates ->
-        rates[row.key].orEmpty().filter { it.stalledFor != null }.mapTo(HashSet()) { it.start }
-      }
-      .distinctUntilChanged()
-  }.collectAsState(emptySet())
-  return stalled
-}
+internal fun rememberStalledLanes(row: TaskRow): Set<Long> = emptySet()
 
 /**
  * [row] as the list shows it once its finished file turned out to be [missing]: a warning dot,

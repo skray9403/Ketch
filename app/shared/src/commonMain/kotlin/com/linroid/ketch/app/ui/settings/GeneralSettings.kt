@@ -51,7 +51,6 @@ import com.linroid.ketch.app.platform.rememberReduceMotion
 import com.linroid.ketch.app.platform.zoomSupported
 import com.linroid.ketch.app.state.AppSettingsController
 import com.linroid.ketch.app.state.AppState
-import com.linroid.ketch.app.state.label
 import com.linroid.ketch.app.theme.KetchAccent
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.theme.darkKetchColors

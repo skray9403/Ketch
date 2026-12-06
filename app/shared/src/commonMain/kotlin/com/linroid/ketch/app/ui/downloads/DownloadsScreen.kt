@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.linroid.ketch.api.DownloadState
 import com.linroid.ketch.app.components.KetchFileTypeChipDefaults
 import com.linroid.ketch.app.components.expressiveFadeScale
-import com.linroid.ketch.app.input.onContextClick
-import com.linroid.ketch.app.input.onEmptyClick
 import com.linroid.ketch.app.instance.displayName
 import com.linroid.ketch.app.platform.localDeviceNoun
 import com.linroid.ketch.app.state.AppState
@@ -394,7 +392,7 @@ private fun WideDownloads(
       tableFits = tableFits,
       showsTable = showsTable,
       hasRows = !firstRun,
-      modifier = if (underTitleBar) Modifier else Modifier.onEmptyClick(clearSelection),
+      modifier = Modifier,
     )
     if (!firstRun) TabArea(page, view, showsTable)
     if (!firstRun && !view.query.isEmpty) SearchFacetRow(state, view)
@@ -496,7 +494,7 @@ private fun PageBody(
   phone: Boolean,
 ) {
   var menuAt by remember { mutableStateOf<Offset?>(null) }
-  Box(Modifier.fillMaxSize().onContextClick { menuAt = it }) {
+  Box(Modifier.fillMaxSize()) {
     PageBodyContent(page, view, content, showsTable, phone)
     val at = menuAt
     if (at != null) {
@@ -561,11 +559,7 @@ private fun PageBodyContent(
       EmptyMessage(fleetEmptyCopy(target), onAction)
     }
     PageContent.RemoteEmpty -> EmptyMessage(remoteEmptyCopy(deviceName), onAction)
-    PageContent.Offline -> {
-      val connection by state.connectionState.collectAsState()
-      val unauthorized = connection == ConnectionState.Unauthorized
-      EmptyMessage(offlineCopy(deviceName, unauthorized), onAction)
-    }
+    PageContent.Offline -> EmptyMessage(offlineCopy(deviceName, unauthorized = false), onAction)
     PageContent.Empty -> EmptyMessage(
       copy = emptyCopy(
         filter = view.filter,

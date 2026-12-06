@@ -1334,23 +1334,9 @@ class IntakeSession internal constructor(
     reparse()
   }
 
-  /**
-   * Whether Discover can search for text that holds no link; before it is set up, the search
-   * waits on its setup page.
-   */
-  val canDiscover: Boolean get() = state.aiSettings.offered
+  val canDiscover: Boolean get() = false
 
-  /**
-   * Closes the sheet and searches Discover for [query]: by default the text, when it holds no
-   * link. Returns whether it did.
-   */
-  fun discover(query: String? = discoverQuery ?: text.text.trim()): Boolean {
-    val search = query?.trim()
-    if (!canDiscover || search.isNullOrEmpty()) return false
-    state.closeAddDialog()
-    state.openDiscover(DiscoverRequest(search))
-    return true
-  }
+  fun discover(query: String? = discoverQuery ?: text.text.trim()): Boolean = false
 
   /** Clears text that came from the clipboard. */
   fun dismissClipboard() {
@@ -2004,7 +1990,7 @@ class IntakeSession internal constructor(
       val url = entry.url ?: file?.name.orEmpty()
       log.d { "Couldn't check ${redactUrl(url)}: ${e.describeCauses()}" }
       entry.status = IntakeStatus.Problem(
-        e.toIntakeProblem(url, discoverAvailable = state.aiSettings.available, file = file != null),
+        e.toIntakeProblem(url, discoverAvailable = false, file = file != null),
         e,
       )
     }

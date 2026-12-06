@@ -94,7 +94,7 @@ fun PulseSubtitle(
     if (showConnections) {
       BoxWithConstraints {
         if (maxWidth >= MiniStripMinRoom) {
-          val grid by state.connectionGrid.state(STRIP_LIMIT).collectAsStateWithLifecycle()
+          val grid by state.connectionGrid.state(PULSE_STRIP_LIMIT).collectAsStateWithLifecycle()
           ConnectionMiniStrip(grid, Modifier.padding(start = KetchTheme.spacing.s1))
         }
       }
@@ -132,7 +132,7 @@ private fun pulseParts(pulse: PulseState): List<UiText> {
 fun PulseSheet(state: AppState, onDismissRequest: () -> Unit, showConnections: Boolean = false) {
   KetchBottomSheet(onDismissRequest = onDismissRequest) {
     val pulse by state.pulse.state.collectAsState()
-    val settings = state.activeSettings()
+    val settings = state.instanceSettings
     val speedLimit = settings.download?.speedLimit ?: SpeedLimit.Unlimited
     val disk = pulse.diskDevice?.disk
     SimplePulseSheetContent(
@@ -144,7 +144,7 @@ fun PulseSheet(state: AppState, onDismissRequest: () -> Unit, showConnections: B
       totalDiskBytes = disk?.totalBytes ?: 0L,
       speedLimit = speedLimit,
       onSpeedLimitChange = { limit ->
-        settings.updateDownload { it.copy(speedLimit = limit) }
+        settings.download?.let { settings.updateDownload(it.copy(speedLimit = limit)) }
       },
       onShowTab = { filter ->
         onDismissRequest()
@@ -219,7 +219,7 @@ internal fun SimplePulseSheetContent(
           color = colors.accent,
           trackColor = colors.surfaceSunken,
           drawStopIndicator = {},
-          modifier = Modifier.fillMaxWidth().height(8.dp).clip(KetchTheme.shapes.pill),
+          modifier = Modifier.fillMaxWidth().height(8.dp).clip(KetchTheme.shapes.full),
         )
       }
     }
@@ -275,4 +275,4 @@ private fun PulseStatTile(
 private val TileHeight = 56.dp
 private val ChevronSize = 12.dp
 private val MiniStripMinRoom = 48.dp
-private const val STRIP_LIMIT = 48
+private const val PULSE_STRIP_LIMIT = 48

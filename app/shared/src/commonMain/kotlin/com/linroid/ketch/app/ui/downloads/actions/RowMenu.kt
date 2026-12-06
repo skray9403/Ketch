@@ -46,7 +46,6 @@ import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.state.speedLimitText
-import com.linroid.ketch.app.state.toDeviceHealth
 import com.linroid.ketch.app.theme.KetchDensity
 import com.linroid.ketch.app.theme.KetchTheme
 import com.linroid.ketch.app.ui.inspector.autoConnectionsOf
@@ -552,9 +551,6 @@ internal fun batchLabel(action: RowAction, count: Int, revealLabel: UiText?): Ui
     RowAction.StopAndDiscard -> Res.plurals.batch_discard.text(count)
     RowAction.Remove -> Res.plurals.batch_remove.text(count)
     else -> action.label
-  }
-
-/** The command whose shortcut runs [this] action from the list, for hints; `null` if none. */
   }
 
 /** Glyph of [this] action on buttons and in menus. */

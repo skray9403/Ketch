@@ -63,9 +63,6 @@ import com.linroid.ketch.app.state.SettingsTarget
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchColors
 import com.linroid.ketch.app.theme.KetchTheme
-import com.linroid.ketch.app.ui.connect.pairingTimeText
-import com.linroid.ketch.app.ui.connect.rememberPairingTimeLeft
-import com.linroid.ketch.app.ui.devices.askForToken
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.action_dismiss
 import ketch.app.shared.generated.resources.action_show
@@ -180,7 +177,6 @@ internal fun pairingBanner(
 ): Banner = Banner(
   id = PAIRING_BANNER,
   tone = BannerTone.Info,
-  text = Res.string.banner_pairing_on.text(pairingTimeText(left), localName),
   icon = KetchIcon.Devices,
   actions = listOf(
     MessageAction(Res.string.action_show.text(), onShow),

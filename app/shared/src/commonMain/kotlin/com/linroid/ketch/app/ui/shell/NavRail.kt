@@ -63,7 +63,6 @@ import com.linroid.ketch.app.state.AppState
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.deviceId
 import com.linroid.ketch.app.theme.KetchTheme
-import com.linroid.ketch.app.ui.devices.systemName
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.shell_device_described
 import ketch.app.shared.generated.resources.shell_rail_downloading

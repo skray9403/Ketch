@@ -18,7 +18,6 @@ import com.linroid.ketch.app.state.TaskKey
 import com.linroid.ketch.app.state.TaskRow
 import com.linroid.ketch.app.state.clockLabel
 import com.linroid.ketch.app.state.formatSpace
-import com.linroid.ketch.app.state.isSlowLane
 import ketch.app.shared.generated.resources.Res
 import ketch.app.shared.generated.resources.device_free_space
 import ketch.app.shared.generated.resources.pulse_count_downloading
@@ -130,5 +129,3 @@ internal fun selectionSummary(rows: List<TaskRow>, selected: Set<TaskKey>): UiTe
     speedText(speed).takeIf { speed > 0 }
   ).joinText()
 }
-
-/**

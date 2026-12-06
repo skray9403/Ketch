@@ -37,13 +37,11 @@ import com.linroid.ketch.app.i18n.joinText
 import com.linroid.ketch.app.i18n.sizeText
 import com.linroid.ketch.app.i18n.text
 import com.linroid.ketch.app.i18n.verbatim
-import com.linroid.ketch.app.instance.DiscoveredServer
 import com.linroid.ketch.app.instance.EmbeddedFeatures
 import com.linroid.ketch.app.instance.EmbeddedInstance
 import com.linroid.ketch.app.instance.InstanceEntry
 import com.linroid.ketch.app.instance.InstanceManager
 import com.linroid.ketch.app.instance.displayName
-import com.linroid.ketch.app.instance.toPulseScope
 import com.linroid.ketch.app.platform.DroppedFile
 import com.linroid.ketch.app.platform.FileActions
 import com.linroid.ketch.app.platform.ReleaseNotesRequest
@@ -331,16 +329,6 @@ class AppState(
   var shortcutsRequested by mutableStateOf(false)
     private set
 
-  /**
-   * A command only the window's shell runs, such as the command palette picked from the macOS
-   * menu bar; the shell runs it and clears this with [shellCommandHandled].
-   */
-    private set
-
-  /** A Discover search the shell should navigate to, cleared with [discoverRequestHandled]. */
-  var discoverRequest by mutableStateOf<DiscoverRequest?>(null)
-    private set
-
   /** Task shown in the inspector, or `null`. */
   var inspectedTask by mutableStateOf<TaskKey?>(null)
     private set
@@ -432,8 +420,6 @@ class AppState(
   var instanceSettings by mutableStateOf(settingsForActive())
     private set
 
-  )
-    private set
   var resolveState by mutableStateOf<ResolveState>(
     ResolveState.Idle
   )
@@ -1510,10 +1496,9 @@ class AppState(
         name = entry.displayName,
         api = entry.instance,
         supported = KetchFeatures.ACTIVE_CONNECTIONS in features,
-        online = up,
+        online = true,
       )
     }
-  }
 
   private fun deferRemoval(
     tasks: List<DownloadTask>,
