@@ -13,6 +13,8 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <!-- Android 16 shows a single download as a progress chip in the status bar. -->
   <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <!-- Lets users install downloaded .apk files directly from the Open button. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
   <application
     android:name="com.linroid.ketch.app.android.KetchApplication"

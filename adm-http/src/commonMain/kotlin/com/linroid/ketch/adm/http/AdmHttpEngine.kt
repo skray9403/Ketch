@@ -175,11 +175,59 @@ class AdmHttpEngine(
     )
   }
 
-  override suspend fun head(url: String, headers: Map<String, String>): ServerInfo =
-    activeTransport().head(url, headers)
+  private suspend inline fun <T> withEphemeralTaskState(block: (AdmTaskState) -> T): T {
+    activeTransport()
+    val state = AdmTaskState(
+      taskId = "__root_${generationSeq.incrementAndGet()}",
+      generationId = generationSeq.incrementAndGet(),
+      clock = clock,
+      publicSuffixMatcher = publicSuffixMatcher,
+      redirectConfig = redirectConfig,
+      probeConfig = probeConfig,
+      ruleVersionProvider = ruleVersionProvider,
+      hostRuleRegistry = hostRuleRegistry,
+      engineDefaults = engineDefaults,
+      hostRateLimitGate = rootResources.hostRateLimitGate,
+      delayFn = delayFn,
+    )
+    return try {
+      block(state)
+    } finally {
+      state.close()
+    }
+  }
 
-  override suspend fun probe(url: String, headers: Map<String, String>): ServerInfo =
-    activeTransport().probe(url, headers)
+  override suspend fun head(url: String, headers: Map<String, String>): ServerInfo {
+    val adm = rootResources.admTransport
+    if (adm != null) {
+      return withEphemeralTaskState { state ->
+        val result = state.redirectHandler.execute(
+          AdmRequest(method = "HEAD", url = url, headers = headers.toList()),
+          adm,
+        )
+        result.response.serverInfo?.copy(url = result.finalUrl) ?: ServerInfo(
+          contentLength = result.response.header("content-length")?.toLongOrNull() ?: -1L,
+          acceptRanges = result.response.header("accept-ranges")?.equals("bytes", ignoreCase = true) == true,
+          etag = result.response.header("etag"),
+          lastModified = result.response.header("last-modified"),
+          contentDisposition = result.response.header("content-disposition"),
+          contentType = result.response.header("content-type"),
+          url = result.finalUrl,
+        )
+      }
+    }
+    return activeTransport().head(url, headers)
+  }
+
+  override suspend fun probe(url: String, headers: Map<String, String>): ServerInfo {
+    val adm = rootResources.admTransport
+    if (adm != null) {
+      return withEphemeralTaskState { state ->
+        state.admProbe.probe(url = url, transport = adm, headers = headers).serverInfo
+      }
+    }
+    return activeTransport().probe(url, headers)
+  }
 
   override suspend fun download(
     url: String,
@@ -187,6 +235,18 @@ class AdmHttpEngine(
     headers: Map<String, String>,
     onData: suspend (ByteArray) -> Unit,
   ) {
+    val adm = rootResources.admTransport
+    if (adm != null) {
+      withEphemeralTaskState { state ->
+        state.redirectHandler.stream(
+          AdmRequest(method = "GET", url = url, headers = headers.toList()),
+          range,
+          adm,
+          onData,
+        )
+      }
+      return
+    }
     activeTransport().download(url, range, headers, onData)
   }
 
@@ -194,7 +254,20 @@ class AdmHttpEngine(
     url: String,
     headers: Map<String, String>,
     onData: suspend (ByteArray) -> Unit,
-  ): String = activeTransport().downloadResource(url, headers, onData)
+  ): String {
+    val adm = rootResources.admTransport
+    if (adm != null) {
+      return withEphemeralTaskState { state ->
+        state.redirectHandler.stream(
+          AdmRequest(method = "GET", url = url, headers = headers.toList()),
+          null,
+          adm,
+          onData,
+        ).finalUrl
+      }
+    }
+    return activeTransport().downloadResource(url, headers, onData)
+  }
 
   override suspend fun request(
     method: String,
@@ -202,7 +275,25 @@ class AdmHttpEngine(
     headers: Map<String, String>,
     body: HttpBody?,
     maxBodyBytes: Int,
-  ): HttpReply = activeTransport().request(method, url, headers, body, maxBodyBytes)
+  ): HttpReply {
+    val adm = rootResources.admTransport
+    if (adm != null) {
+      return withEphemeralTaskState { state ->
+        val result = state.redirectHandler.execute(
+          AdmRequest(
+            method = method,
+            url = url,
+            headers = headers.toList(),
+            body = body?.toAdmBody(),
+            maxBodyBytes = maxBodyBytes,
+          ),
+          adm,
+        )
+        result.response.toHttpReply(result.finalUrl)
+      }
+    }
+    return activeTransport().request(method, url, headers, body, maxBodyBytes)
+  }
 
   override val supportsProxies: Boolean
     get() = activeTransport().supportsProxies

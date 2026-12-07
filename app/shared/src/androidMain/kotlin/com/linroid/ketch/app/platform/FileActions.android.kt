@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -74,8 +76,19 @@ private class AndroidFileActions(private val context: Context) : FileActions {
  */
 internal fun openFileIntent(context: Context, path: String): Intent {
   val file = DownloadFile.of(context, path)
+  val mime = file.mimeType ?: "*/*"
+  if (
+    mime.equals("application/vnd.android.package-archive", ignoreCase = true) &&
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+    !context.packageManager.canRequestPackageInstalls()
+  ) {
+    return Intent(
+      Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+      Uri.parse("package:${context.packageName}"),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  }
   return Intent(Intent.ACTION_VIEW)
-    .setDataAndType(file.uri, file.mimeType ?: "*/*")
+    .setDataAndType(file.uri, mime)
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 

@@ -76,7 +76,7 @@ class UrlConnectionAdmTransport(
         readBoundedBytes(selectStream(conn, status), request.maxBodyBytes)
       }
       val serverInfo = if (request.method.equals("HEAD", ignoreCase = true)) {
-        buildServerInfo(headers)
+        buildServerInfo(headers, request.url)
       } else {
         null
       }
@@ -108,7 +108,7 @@ class UrlConnectionAdmTransport(
           status = status,
           headers = headers,
           url = request.url,
-          serverInfo = if (request.method.equals("HEAD", ignoreCase = true)) buildServerInfo(headers) else null,
+          serverInfo = if (request.method.equals("HEAD", ignoreCase = true)) buildServerInfo(headers, request.url) else null,
         )
       } else {
         val stream = selectStream(conn, status)
@@ -349,7 +349,7 @@ class UrlConnectionAdmTransport(
     return out.toByteArray()
   }
 
-  private fun buildServerInfo(headers: Map<String, List<String>>): ServerInfo {
+  private fun buildServerInfo(headers: Map<String, List<String>>, finalUrl: String): ServerInfo {
     val contentLength = headers["content-length"]?.firstOrNull()?.toLongOrNull() ?: -1L
     val acceptRanges = headers["accept-ranges"]?.firstOrNull()?.equals("bytes", ignoreCase = true) == true
     return ServerInfo(
@@ -358,6 +358,8 @@ class UrlConnectionAdmTransport(
       etag = headers["etag"]?.firstOrNull(),
       lastModified = headers["last-modified"]?.firstOrNull(),
       contentDisposition = headers["content-disposition"]?.firstOrNull(),
+      contentType = headers["content-type"]?.firstOrNull(),
+      url = finalUrl,
     )
   }
 
