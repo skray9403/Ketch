@@ -93,6 +93,9 @@ class QuickAddActivity : ComponentActivity() {
     // Lite Mode for external download intents (e.g. Firefox, Titanium, or direct download links):
     // immediately enqueue in the background so the live activity notification starts without
     // opening the full app or blocking with an intake dialog.
+    val externalHeaders = extractDownloaderHeaders(intent)
+    val externalFileName = extractDownloaderFileName(intent)
+    val hasDownloaderExtras = externalHeaders.isNotEmpty() || externalFileName != null
     val liteUrl = when (action) {
       Intent.ACTION_VIEW -> viewedLink(intent)
       Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT -> {
@@ -100,7 +103,7 @@ class QuickAddActivity : ComponentActivity() {
         val urls = rawShared?.let {
           Regex("https?://\\S+", RegexOption.IGNORE_CASE).findAll(it).map { m -> m.value }.toList()
         }.orEmpty()
-        if (urls.size == 1 && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.first())) {
+        if (urls.size == 1 && !hasDownloaderExtras && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.first())) {
           val open = Intent(this, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_OPEN_IN_BROWSER_URL, urls.first())
             .addFlags(
@@ -112,13 +115,15 @@ class QuickAddActivity : ComponentActivity() {
           finish()
           return
         }
-        urls.singleOrNull()?.takeIf { com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(it) }
+        urls.singleOrNull()?.takeIf {
+          hasDownloaderExtras || com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(it)
+        }
       }
       else -> null
     }
     if (liteUrl != null) {
       model.connect()
-      model.startLiteDownload(liteUrl) { started ->
+      model.startLiteDownload(liteUrl, externalHeaders, externalFileName) { started ->
         Toast.makeText(
           this,
           if (started) "Download started" else getString(R.string.quick_add_no_link),
@@ -163,6 +168,27 @@ class QuickAddActivity : ComponentActivity() {
   private fun viewedLink(intent: Intent): String? = intent.data
     ?.takeIf { it.scheme?.lowercase() in setOf("http", "https") }
     ?.toString()
+
+  /** Reads optional Cookie/Referer/User-Agent extras forwarded by Titanium Extension / 1DM / ADM. */
+  private fun extractDownloaderHeaders(intent: Intent?): Map<String, String> {
+    if (intent == null) return emptyMap()
+    return buildMap {
+      intent.getStringExtra("extra_useragent")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        put("User-Agent", it)
+      }
+      intent.getStringExtra("extra_referer")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        put("Referer", it)
+      }
+      intent.getStringExtra("extra_cookies")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        put("Cookie", it)
+      }
+    }
+  }
+
+  /** Reads an optional suggested filename forwarded by external browser extensions. */
+  private fun extractDownloaderFileName(intent: Intent?): String? =
+    intent?.getStringExtra("extra_filename")?.trim()?.takeIf { it.isNotEmpty() }
+      ?: intent?.getStringExtra(Intent.EXTRA_TITLE)?.trim()?.takeIf { '.' in it }
 }
 
 /**
@@ -275,12 +301,17 @@ internal class QuickAddModel(application: Application) : AndroidViewModel(applic
   }
 
   /** Starts a single external download in Lite Mode as soon as the service connects. */
-  fun startLiteDownload(url: String, onDone: (Boolean) -> Unit) {
+  fun startLiteDownload(
+    url: String,
+    headers: Map<String, String> = emptyMap(),
+    fileName: String? = null,
+    onDone: (Boolean) -> Unit,
+  ) {
     if (offered) return
     offered = true
     lingering.launch {
       val ready = snapshotFlow { controller }.filterNotNull().first()
-      ready.state.quickAdd(listOf(url)).join()
+      ready.state.quickAdd(listOf(url), headers = headers, fileName = fileName).join()
       onDone(true)
     }
   }

@@ -29,7 +29,7 @@ import com.linroid.ketch.app.state.AppDestination
 import com.linroid.ketch.app.theme.KetchTheme
 
 /** Fewest destinations for which phones show a bottom bar; with fewer the top bar's menu does. */
-internal const val BOTTOM_BAR_MIN_DESTINATIONS: Int = 3
+internal const val BOTTOM_BAR_MIN_DESTINATIONS: Int = 2
 
 /**
  * The phone's bottom bar of [destinations], shown only with [BOTTOM_BAR_MIN_DESTINATIONS] or

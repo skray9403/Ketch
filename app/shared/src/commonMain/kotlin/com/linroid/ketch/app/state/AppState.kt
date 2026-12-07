@@ -781,12 +781,17 @@ class AppState(
    * and connections from [com.linroid.ketch.config.UiPreferences.intake]). The toast offers
    * Options and, for 8 seconds, Undo, which removes the new tasks and their files.
    */
-  fun quickAdd(urls: List<String>, target: InstanceEntry? = quickAddTarget()): Job =
+  fun quickAdd(
+    urls: List<String>,
+    target: InstanceEntry? = quickAddTarget(),
+    headers: Map<String, String> = emptyMap(),
+    fileName: String? = null,
+  ): Job =
     scope.launch {
       val entry = target ?: run {
         return@launch
       }
-      if (urls.size == 1 && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.single())) {
+      if (urls.size == 1 && headers.isEmpty() && !com.linroid.ketch.app.ui.browser.isDirectDownloadUrl(urls.single())) {
         val url = urls.single()
         val resolved = runCatching { entry.instance.resolve(ResolveInput.Url(url)) }.getOrNull()
         if (resolved?.contentType?.startsWith("text/html", ignoreCase = true) == true) {
@@ -799,11 +804,18 @@ class AppState(
       val requests = urls.mapNotNull { url ->
         // Torrents write their own files, which an Android content:// folder cannot take.
         val torrent = LinkKind.of(url).isTorrent
-        val destination = folder?.takeUnless { torrent && it.value.startsWith("content://") }
+        val baseDest = folder?.takeUnless { torrent && it.value.startsWith("content://") }
+        val cleanName = fileName?.trim()?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotEmpty() }
+        val destination = when {
+          cleanName != null && baseDest == null -> Destination(cleanName)
+          cleanName != null && baseDest != null && baseDest.value.endsWith("/") -> Destination(baseDest.value + cleanName)
+          else -> baseDest
+        }
         try {
           DownloadRequest(
             url = url,
             destination = destination,
+            headers = headers,
             priority = defaults.priority,
             connections = defaults.connections.coerceAtLeast(0),
             properties = mapOf(TaskOrigin.PROPERTY to TaskOrigin.App.id),
