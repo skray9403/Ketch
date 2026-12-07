@@ -328,8 +328,9 @@ class KetchService : Service() {
   }
 
   private fun togglePauseAll() {
+    val embedded = instanceManager.embedded ?: return
     scope.launch {
-      val tasks = instanceManager.localEntry?.instance?.tasks?.value.orEmpty()
+      val tasks = embedded.tasks.value
       val hasActive = tasks.any {
         val s = it.state.value
         s is com.linroid.ketch.api.DownloadState.Downloading || s is com.linroid.ketch.api.DownloadState.Queued

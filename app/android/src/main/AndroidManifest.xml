@@ -235,7 +235,7 @@
     <service
       android:name="com.linroid.ketch.app.android.KetchQuickSettingsTile"
       android:exported="true"
-      android:icon="@mipmap/ic_launcher"
+      android:icon="@drawable/ic_stat_ketch"
       android:label="Ketch Downloads"
       android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter>
