@@ -231,7 +231,7 @@ class UrlConnectionAdmTransport(
     val javaProxy = resolveJavaProxy(url.host)
     val conn = connectionOpener(url, javaProxy)
     if (conn is HttpsURLConnection) {
-      conn.sslSocketFactory = Http11TunedSslSocketFactory(conn.sslSocketFactory)
+      conn.sslSocketFactory = Http11TunedSslSocketFactory.shared(conn.sslSocketFactory)
     }
     conn.instanceFollowRedirects = false
     conn.connectTimeout = config.connectTimeoutMs
@@ -241,12 +241,16 @@ class UrlConnectionAdmTransport(
 
     var hasProxyAuth = false
     var hasAcceptEncoding = false
+    var hasUserAgent = false
     for ((name, value) in request.headers) {
       if (name.equals("proxy-authorization", ignoreCase = true)) {
         hasProxyAuth = true
       }
       if (name.equals("accept-encoding", ignoreCase = true)) {
         hasAcceptEncoding = true
+      }
+      if (name.equals("user-agent", ignoreCase = true)) {
+        hasUserAgent = true
       }
       if (range != null && name.equals("range", ignoreCase = true)) {
         continue
@@ -258,6 +262,15 @@ class UrlConnectionAdmTransport(
       // Prevent Android/JVM HttpURLConnection from injecting Accept-Encoding: gzip,
       // which can force on-the-fly compression or break clean byte-range streaming.
       conn.setRequestProperty("Accept-Encoding", "identity")
+    }
+
+    if (!hasUserAgent) {
+      // Default to a standard mobile browser User-Agent instead of Dalvik/2.1.0 so CDNs
+      // and file hosts do not throttle or 403 default Android Java HTTP clients.
+      conn.setRequestProperty(
+        "User-Agent",
+        "Mozilla/5.0 (Linux; Android 15; Pixel 8a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      )
     }
 
     if (range != null) {

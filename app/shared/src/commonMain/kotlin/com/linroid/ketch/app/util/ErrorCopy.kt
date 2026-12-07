@@ -304,7 +304,14 @@ private fun httpCopy(
       primary = RowAction.EditLink,
       secondary = listOfNotNull(RowAction.OpenSourcePage.takeIf { request?.referer != null }),
     )
-    code == 404 || code == 410 -> {
+    code == 410 -> ErrorCopy(
+      title = Res.string.error_http_not_found.text(code),
+      hint = Res.string.error_http_not_found_hint.text(),
+      shortHint = Res.string.error_http_not_found_hint_short.text(),
+      primary = RowAction.EditLink,
+      secondary = listOf(RowAction.CopyLink),
+    )
+    code == 404 -> {
       val canDiscover = device?.capabilities?.canDiscover == true
       ErrorCopy(
         title = Res.string.error_http_not_found.text(code),

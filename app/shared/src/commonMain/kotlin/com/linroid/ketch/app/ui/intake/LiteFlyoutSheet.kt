@@ -202,7 +202,7 @@ private fun LiteFlyoutRow(
         if (subtitle.isNotEmpty()) {
           Text(
             text = subtitle,
-            style = KetchTheme.typography.caption,
+            style = KetchTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
             color = colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -186,7 +186,7 @@ internal class HttpDownloadSource(
           "resegmenting to $connections connections"
       }
       SegmentCalculator.resegment(existing, connections)
-    } else if (connections > 1) {
+    } else if (connections > 1 && totalBytes >= MIN_MULTI_CONNECTION_BYTES) {
       log.i {
         "Server supports ranges. Using $connections connections for " +
           "taskId=${context.taskId}, totalBytes=$totalBytes"
@@ -639,6 +639,8 @@ internal class HttpDownloadSource(
 
   companion object {
     const val TYPE = "http"
+    /** Keep small files on 1 connection to avoid multi-socket handshake overhead. */
+    private const val MIN_MULTI_CONNECTION_BYTES: Long = 1024L * 1024L
     internal const val META_ETAG = "etag"
     internal const val META_LAST_MODIFIED = "lastModified"
     internal const val META_ACCEPT_RANGES = "acceptRanges"

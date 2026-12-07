@@ -8,9 +8,11 @@ import com.linroid.ketch.adm.http.probe.ProbeCache
 import com.linroid.ketch.adm.http.probe.ProbeValidators
 import com.linroid.ketch.adm.http.ratelimit.AdmRateLimitConfig
 import com.linroid.ketch.adm.http.ratelimit.HostRateLimitGate
+import com.linroid.ketch.adm.http.ratelimit.RetryAfterParser
 import com.linroid.ketch.adm.http.ratelimit.TaskRateLimitGate
 import com.linroid.ketch.adm.http.rules.AdmEngineDefaults
 import com.linroid.ketch.adm.http.rules.HostRuleRegistry
+import com.linroid.ketch.api.KetchError
 import com.linroid.ketch.api.Proxy
 import com.linroid.ketch.core.engine.HttpBody
 import com.linroid.ketch.core.engine.HttpEngine
@@ -197,6 +199,28 @@ class AdmHttpEngine(
     }
   }
 
+  private fun headResultToServerInfo(result: AdmRedirectResult): ServerInfo {
+    val resp = result.response
+    if (resp.status !in 200..299) {
+      val directive = RetryAfterParser.parseResponse(resp, clock())
+      throw KetchError.Http(
+        code = resp.status,
+        statusMessage = "HTTP ${resp.status}",
+        retryAfterSeconds = directive?.retryAfterSeconds,
+        rateLimitRemaining = RetryAfterParser.parseRateLimitRemaining(resp),
+      )
+    }
+    return resp.serverInfo?.copy(url = result.finalUrl) ?: ServerInfo(
+      contentLength = resp.header("content-length")?.toLongOrNull() ?: -1L,
+      acceptRanges = resp.header("accept-ranges")?.equals("bytes", ignoreCase = true) == true,
+      etag = resp.header("etag"),
+      lastModified = resp.header("last-modified"),
+      contentDisposition = resp.header("content-disposition"),
+      contentType = resp.header("content-type"),
+      url = result.finalUrl,
+    )
+  }
+
   override suspend fun head(url: String, headers: Map<String, String>): ServerInfo {
     val adm = rootResources.admTransport
     if (adm != null) {
@@ -205,15 +229,7 @@ class AdmHttpEngine(
           AdmRequest(method = "HEAD", url = url, headers = headers.toList()),
           adm,
         )
-        result.response.serverInfo?.copy(url = result.finalUrl) ?: ServerInfo(
-          contentLength = result.response.header("content-length")?.toLongOrNull() ?: -1L,
-          acceptRanges = result.response.header("accept-ranges")?.equals("bytes", ignoreCase = true) == true,
-          etag = result.response.header("etag"),
-          lastModified = result.response.header("last-modified"),
-          contentDisposition = result.response.header("content-disposition"),
-          contentType = result.response.header("content-type"),
-          url = result.finalUrl,
-        )
+        headResultToServerInfo(result)
       }
     }
     return activeTransport().head(url, headers)
@@ -419,13 +435,7 @@ class AdmHttpEngine(
           AdmRequest(method = "HEAD", url = url, headers = headers.toList()),
           adm,
         )
-        return result.response.serverInfo ?: ServerInfo(
-          contentLength = result.response.header("content-length")?.toLongOrNull() ?: -1L,
-          acceptRanges = result.response.header("accept-ranges")?.equals("bytes", ignoreCase = true) == true,
-          etag = result.response.header("etag"),
-          lastModified = result.response.header("last-modified"),
-          contentDisposition = result.response.header("content-disposition"),
-        )
+        return headResultToServerInfo(result)
       }
       val effectiveHeaders = withJarCookie(url, headers)
       return activeDelegate().head(url, effectiveHeaders)

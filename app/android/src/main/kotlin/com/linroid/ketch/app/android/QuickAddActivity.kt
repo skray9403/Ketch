@@ -8,6 +8,8 @@ import android.content.ServiceConnection
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -124,6 +126,14 @@ class QuickAddActivity : ComponentActivity() {
     if (liteUrl != null) {
       model.connect()
       model.startLiteDownload(liteUrl, externalHeaders, externalFileName) { started ->
+        if (started) {
+          val feedback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+          } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+          }
+          runCatching { window.decorView.performHapticFeedback(feedback) }
+        }
         Toast.makeText(
           this,
           if (started) "Download started" else getString(R.string.quick_add_no_link),

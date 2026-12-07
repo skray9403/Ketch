@@ -59,6 +59,12 @@
         <data android:pathPattern=".*\\.torrent" />
         <data android:pathPattern=".*\\..*\\.torrent" />
         <data android:pathPattern=".*\\..*\\..*\\.torrent" />
+        <data android:pathPattern=".*\\.m3u8" />
+        <data android:pathPattern=".*\\..*\\.m3u8" />
+        <data android:pathPattern=".*\\..*\\..*\\.m3u8" />
+        <data android:pathPattern=".*\\.mpd" />
+        <data android:pathPattern=".*\\..*\\.mpd" />
+        <data android:pathPattern=".*\\..*\\..*\\.mpd" />
         <data android:pathPattern=".*\\..*\\..*\\..*\\.torrent" />
       </intent-filter>
       <!-- magnet: links opened from browsers and other apps. -->
@@ -226,6 +232,27 @@
       android:name="com.linroid.ketch.app.android.KetchService"
       android:exported="false"
       android:foregroundServiceType="dataSync" />
+    <service
+      android:name="com.linroid.ketch.app.android.KetchQuickSettingsTile"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher"
+      android:label="Ketch Downloads"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <receiver
+      android:name="com.linroid.ketch.app.android.KetchDownloadsWidget"
+      android:exported="true"
+      android:label="Ketch Downloads">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/ketch_widget_info" />
+    </receiver>
   </application>
 
 </manifest>

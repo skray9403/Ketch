@@ -38,6 +38,11 @@ private class MoveAsideCallback(
 ) : AndroidSqliteDriver.Callback(KetchDatabase.Schema) {
   private val log = KetchLogger("SqliteDriver")
 
+  override fun onConfigure(db: SupportSQLiteDatabase) {
+    super.onConfigure(db)
+    runCatching { db.enableWriteAheadLogging() }
+  }
+
   override fun onCorruption(db: SupportSQLiteDatabase) {
     val path = db.path
     if (path == null || path == IN_MEMORY_PATH) {

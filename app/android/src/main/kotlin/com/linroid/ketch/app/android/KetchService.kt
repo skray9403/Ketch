@@ -197,6 +197,7 @@ class KetchService : Service() {
       }
       AndroidNotifier.ACTION_PAUSE_ALL -> pauseAll()
       AndroidNotifier.ACTION_CANCEL_ALL -> cancelAll()
+      ACTION_TOGGLE_PAUSE_ALL -> togglePauseAll()
     }
     return START_STICKY
   }
@@ -326,6 +327,23 @@ class KetchService : Service() {
     return if (delivery.notify) ActivityRouting.copyOf(event) else null
   }
 
+  private fun togglePauseAll() {
+    scope.launch {
+      val tasks = instanceManager.localEntry?.instance?.tasks?.value.orEmpty()
+      val hasActive = tasks.any {
+        val s = it.state.value
+        s is com.linroid.ketch.api.DownloadState.Downloading || s is com.linroid.ketch.api.DownloadState.Queued
+      }
+      if (hasActive) {
+        pauseAll()
+      } else {
+        tasks.filter { it.state.value is com.linroid.ketch.api.DownloadState.Paused }
+          .forEach { runCatching { it.resume() } }
+      }
+      KetchDownloadsWidget.requestUpdate(this@KetchService)
+    }
+  }
+
   private fun pauseAll() {
     val embedded = instanceManager.embedded ?: return
     scope.launch {
@@ -408,9 +426,10 @@ class KetchService : Service() {
     if (stopSelfResult(lastStartId)) isStarted = false
   }
 
-  private companion object {
-    const val EVENT_BUFFER = 64
-    val RECOVERY_HOLD = 30.seconds
+  companion object {
+    const val ACTION_TOGGLE_PAUSE_ALL = "com.linroid.ketch.app.ACTION_TOGGLE_PAUSE_ALL"
+    private const val EVENT_BUFFER = 64
+    private val RECOVERY_HOLD = 30.seconds
   }
 }
 
