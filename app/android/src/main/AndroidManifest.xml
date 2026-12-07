@@ -89,7 +89,17 @@
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
         <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
         <data android:mimeType="text/plain" />
+      </intent-filter>
+      <!-- Google Drive direct download endpoints (e.g. Titanium 1DM+ preset VIEW intents). -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="drive.usercontent.google.com" />
+        <data android:pathPrefix="/download" />
       </intent-filter>
       <intent-filter android:label="@string/process_text_label">
         <action android:name="android.intent.action.PROCESS_TEXT" />

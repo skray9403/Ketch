@@ -283,9 +283,12 @@ fun isDirectDownloadUrl(url: String): Boolean {
   val lower = trimmed.lowercase()
   if (lower.startsWith("magnet:")) return true
   val query = lower.substringAfter('?', "").substringBefore('#')
-  if (query.contains("dl=1") || query.contains("download=1") || query.contains("response-content-disposition=attachment")) {
+  if (query.contains("dl=1") || query.contains("download=1") || query.contains("export=download") ||
+    query.contains("response-content-disposition=attachment")
+  ) {
     return true
   }
+  if (lower.contains("drive.usercontent.google.com/download")) return true
   val withoutFragment = lower.substringBefore('#').substringBefore('?')
   return DIRECT_DOWNLOAD_EXTENSIONS.any { ext -> withoutFragment.endsWith(ext) }
 }
